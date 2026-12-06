@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
-<!-- build: 1판-101 마지막 이닝 세기 · 4구 마무리 개수 크게 -->
+<!-- build: 1판-102 복식 — 자리를 바꿔도 편이 안 섞이게 -->
 <title>큐보드 · CUEBOARD</title>
 <style>
   html{height:auto;}
@@ -8178,12 +8178,83 @@ function matchOf(first, list) {
     handi: u.handi
   }));
 
+  /* 🔴🔴 2026-12-06 — [대표님 「오늘 경기후 조회를 해보니... ★여전히 수정이
+        안되어있네... 이상하지?」 · 12-05 「좀 이상한 점 찾아봐」]
+
+     ⛔ 편을 가리는 열쇠가 ★사람이 아니라 ★자리 번호(T0 · T1) 였다.
+       판 사이에 ★자리를 바꾸면 지난 판 점수가 ★그 자리에 새로 앉은 편에게 갔다.
+       아래 「핸디 줄에 맞추기」도 ★이름 글자로 짝을 찾아서, 편 안의 ★사람 순서만
+       달라져도 못 찾고 뒤로 밀렸다 (「김경석 · 김선권」 ≠ 「김선권 · 김경석」).
+
+       2026-12-06 직방 — 진짜는 ★이성욱 · 류승현 2 : 1 승인데
+       결과표는 ★「김선권 · 김경석 2 : 1 승」 으로 ★이긴 편이 뒤바뀌어 나갔다.
+       합계도 70 : 73 이 ★72 : 71 로 섞였다 (글자까지 그대로 재현해 확인).
+
+     ⇒ 복식은 ★사람으로 열쇠를 만들어 여기서 ★다시 센다.
+       판별 기록(g.teams)은 판마다 ★제대로 담겨 있으므로,
+       ★이미 저장된 기록도 이 자리에서 바로잡힌다 — 다시 입력하실 것이 없다.
+
+     ⛔ 3인 이상(many)과 개인전은 ★손대지 않는다 — 개인전 열쇠는 이미 사람이다.
+     ⚠ 판이 ★다 넘어온 경우에만 다시 센다. 한 판만 받고 다시 세면 ★합계가 준다. */
+  const pkOf = mem => (mem || []).map(x => String(x || "").trim()).filter(Boolean).sort().join("|");
+  const teamOk = !!first.team && !many && all.length > 0 && all.every(g => Array.isArray(g.teams) && g.teams.length > 1 && g.teams.every(t => Array.isArray(t.members) && t.members.length)) && (!sum || all.length >= (Number(sum.games) || 0));
+  let score2 = score,
+    rounds2 = rounds;
+  if (teamOk) {
+    const ordered = [...all].sort((a, b) => (Number(a.gameNo) || 0) - (Number(b.gameNo) || 0));
+    const latest = ordered[ordered.length - 1];
+    /* ★ 왼쪽·오른쪽 차례는 ★마지막 판의 자리를 따른다 (지금 보고 계신 차례) */
+    const seq = latest.teams.map(t => pkOf(t.members));
+    ordered.forEach(g => g.teams.forEach(t => {
+      const k = pkOf(t.members);
+      if (seq.indexOf(k) < 0) seq.push(k);
+    }));
+    /* ★ 이름은 ★가장 나중 판에 적힌 것으로 통일한다 — 줄마다 순서가 달라 보이지 않게 */
+    const nameOf = {};
+    [...ordered].reverse().forEach(g => g.teams.forEach(t => {
+      const k = pkOf(t.members);
+      if (!nameOf[k]) nameOf[k] = Array.isArray(t.members) ? t.members.join(" · ") : t.name || "";
+    }));
+    const pick = (g, k) => (g.teams || []).find(t => pkOf(t.members) === k) || null;
+    score2 = seq.map(k => {
+      let w = 0,
+        pt2 = 0,
+        inn = 0,
+        hi = 0,
+        handi = 0;
+      ordered.forEach(g => {
+        const t = pick(g, k);
+        if (!t) return;
+        pt2 += Number(t.score) || 0;
+        inn += Number(t.inn) || 0;
+        hi = Math.max(hi, Number(t.high) || 0);
+        handi = Number(t.handicap) || handi;
+        if (!g.drew && t.win) w++;
+      });
+      return { name: nameOf[k] || "", w, pt: 0, total: pt2, inn, high: hi, handi };
+    });
+    rounds2 = ordered.map((g, i) => {
+      const wt = (g.teams || []).find(t => t.win);
+      return {
+        no: Number(g.gameNo) || i + 1,
+        names: seq.map(k => {
+          const t = pick(g, k);
+          return { name: nameOf[k] || "", score: t ? Number(t.score) || 0 : 0, pt: 0 };
+        }),
+        drew: !!g.drew,
+        win: g.drew || !wt ? "" : nameOf[pkOf(wt.members)] || "",
+        carried: false
+      };
+    });
+  }
+
   /* ★ 판별 점수의 순서를 핸디 줄과 똑같이 맞춘다 (사용자 지적).
         7판 요약은 "먼저 목표에 닿은 순서" 로 담겨 있어서 게임마다 좌우가 뒤집혔다.
         "2게임 12 : 4" 만 보고는 어느 쪽이 누구 점수인지 알 수가 없다.
         ⚠ 세 명 이상은 등수로 적으므로 그때는 달성 순서 그대로 둔다 */
-  const order = score.map(x => x.name);
-  const fixed = many ? rounds : rounds.map(r => ({
+  const order = score2.map(x => x.name);
+  /* ★ 복식을 사람으로 다시 센 경우(teamOk)는 ★이미 차례가 맞다 */
+  const fixed = teamOk ? rounds2 : many ? rounds : rounds.map(r => ({
     ...r,
     names: order.map(nm => (r.names || []).find(x => x.name === nm)).filter(Boolean).concat((r.names || []).filter(x => !order.includes(x.name)))
   }));
@@ -8195,10 +8266,10 @@ function matchOf(first, list) {
     mode: first.mode || "3",
     team: !!first.team,
     bestOf,
-    games: sum ? sum.games : 1,
+    games: teamOk ? all.length : sum ? sum.games : 1,
     many,
     rounds: fixed,
-    score,
+    score: score2,
     /* 🔴 2026-11-05 — 전에는 startAt 을 ★first 하나에서만 봤다 [대표님].
           결과표는 openSheet(recs[0]) · openSheet(m.last) 로 ★«마지막 판 하나»만 넘긴다.
           그래서 「처음 시작 ~ 마지막 끝」이 아니라 ★마지막 판의 시작~끝이 나왔다.
