@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
-<!-- build: 1판-102 복식 — 자리를 바꿔도 편이 안 섞이게 -->
+<!-- build: 1판-103 무승부냐 점수 많은 쪽 승이냐 고르기 -->
 <title>큐보드 · CUEBOARD</title>
 <style>
   html{height:auto;}
@@ -4071,8 +4071,42 @@ function EndAsk({
   onFinishHere,
   onKeepPlaying,
   onWipe,
-  onHome
+  onHome,
+  /* 🔴🔴 2026-12-06 — [대표님 「무승부로 기록할지... 점수많은 팀이 이긴
+        것으로 할지 ★선택하게 하면 어떨까?」]
+     ⛔ 전에는 아무도 목표에 못 닿으면 ★무승부 말고는 길이 없었다.
+       19 : 11 로 앞서 있어도 무승부로만 남았고, 선승 계산에서도 빠졌다.
+     ⇒ 위에 고르개를 두고, 아래 두 단추의 ★글자가 함께 바뀐다.
+       ★점수가 앞선 편을 미리 골라 둔다 — 그대로 누르시면 된다.
+     ⚠ 점수가 같거나 두 편이 아니면(3인 이상) 고르개를 ★아예 안 띄운다 */
+  canPickWin,
+  leadName,
+  leadKey
 }) {
+  const [pick, setPick] = useState("win");
+  const winPicked = canPickWin && pick === "win";
+  const howWord = winPicked ? `${leadName} 승` : "무승부";
+  /* ⚠ 조사 — 「무승부★로」 · 「… 승★으로」. 받침을 보고 골라야 한다.
+        ㄹ 받침(예: 「홀」)은 「로」다. 그냥 붙이면 ★「승로」가 된다 */
+  const ro = w => {
+    const c = String(w || "").charCodeAt(String(w || "").length - 1);
+    if (!(c >= 0xac00 && c <= 0xd7a3)) return "로";
+    const j = (c - 0xac00) % 28;
+    return j === 0 || j === 8 ? "로" : "으로";
+  };
+  const howRo = `${howWord}${ro(howWord)}`;
+  const otherWord = winPicked ? "무승부" : `${leadName} 승`;
+  const sendWin = () => winPicked ? leadKey || "" : "";
+  const pickBtn = on => ({
+    flex: 1,
+    padding: "12px 4px",
+    fontSize: 13.5,
+    borderRadius: 10,
+    fontWeight: on ? 800 : 600,
+    background: on ? "#E8B838" : "transparent",
+    border: on ? "1px solid #E8B838" : "1px solid #3a464d",
+    color: on ? "#0A2438" : "var(--chalk)"
+  });
   const box = {
     width: "100%",
     padding: "14px 0",
@@ -4198,16 +4232,39 @@ function EndAsk({
           시간을 정하셨는데 아직 안 지났으면 ★[다음 판]만 뺀다 —
           아직 치는 중이니 다음 판으로 넘길 일은 드물다.
         ⚠ 되돌릴 수 없는 [이번 판만 지우기]는 ★늘 맨 아래 빨간색이다. */
-  React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
+  React.createElement(React.Fragment, null, canPickWin && /*#__PURE__*/React.createElement("div", {
+    style: {
+      margin: "-4px 0 14px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11.5,
+      fontWeight: 700,
+      color: "#7E97AC",
+      letterSpacing: ".03em",
+      paddingBottom: 7
+    }
+  }, "이 판을 어떻게 남길까요"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 7
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    style: pickBtn(!winPicked),
+    onClick: () => setPick("draw")
+  }, "무승부"), /*#__PURE__*/React.createElement("button", {
+    style: pickBtn(winPicked),
+    onClick: () => setPick("win")
+  }, `${leadName} 승`))), /*#__PURE__*/React.createElement("button", {
     style: blue,
     onClick: onKeepPlaying
   }, "더 치기"), (noLimit || overTime) && /*#__PURE__*/React.createElement("button", {
     style: gold,
-    onClick: onNextGame
-  }, "무승부로 두고 다음 판"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => onNextGame(sendWin())
+  }, `${howRo} 두고 다음 판`), /*#__PURE__*/React.createElement("button", {
     style: green,
-    onClick: onFinishHere
-  }, "무승부로 기록하고 끝내기"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => onFinishHere(sendWin())
+  }, `${howRo} 기록하고 끝내기`), /*#__PURE__*/React.createElement("button", {
     style: red,
     onClick: onWipe
   }, "이번 판만 지우기"), /*#__PURE__*/React.createElement("button", {
@@ -4215,11 +4272,17 @@ function EndAsk({
     onClick: onBack
   }, "돌아가기"), /*#__PURE__*/React.createElement("div", {
     style: note
-  }, "「무승부로 기록하고 끝내기」 — 이번 판을 ", /*#__PURE__*/React.createElement("b", {
+  }, `「${howRo} 기록하고 끝내기」 — 이번 판을 `, /*#__PURE__*/React.createElement("b", {
     style: {
       color: "var(--ivory)"
     }
-  }, "무승부로 남기고"), " 경기를 끝냅니다. 앞서 친 판은 그대로 남습니다.", !noLimit && !overTime && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("br", null), "시간이 남았어도 끝내실 수 있습니다."))) : willEndSeries ?
+  }, `${howRo} 남기고`), " 경기를 끝냅니다. 앞서 친 판은 그대로 남습니다.", canPickWin && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("br", null), "위에서 ", /*#__PURE__*/React.createElement("b", {
+    style: {
+      color: "var(--ivory)"
+    }
+    /* ⚠ ★고른 것의 ★반대쪽을 가리켜야 한다. 그냥 「무승부」라고 두면
+          무승부를 고르신 뒤에도 ★「무승부로 바꾸실 수 있습니다」가 된다 */
+  }, otherWord), `${ro(otherWord)} 바꾸실 수 있습니다.`), !noLimit && !overTime && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("br", null), "시간이 남았어도 끝내실 수 있습니다."))) : willEndSeries ?
   /*#__PURE__*/
   /* ② 이 판으로 시리즈가 끝난다 */
   React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
@@ -5910,7 +5973,11 @@ function Billiard({
         bestOf 를 1로 바꾸지 않는다. "5전 3선승제였는데 2판까지 치고 끝냄" 으로 남긴다 */
   /* ★ bo — 판 수를 «늘리면서» 끝낼 때 쓴다. setBestOf 는 곧바로 반영되지 않아
         여기서 옛 값을 보고 「이번 판으로 끝」 이라 잘못 셈하기 때문이다 */
-  const finish = (go, stop, bo) => {
+  /* 🔴🔴 2026-12-06 — [대표님 「★무승부로 기록할지... ★점수많은 팀이 이긴
+        것으로 할지 ★선택하게 하면 어떨까?」]
+     ⇒ forceWin — 끝내기 창에서 고르신 ★이긴 편의 열쇠. 비어 있으면 무승부다.
+       아무도 목표에 못 닿았어도 이 값이 있으면 ★그 편이 이긴 것으로 남긴다. */
+  const finish = (go, stop, bo, forceWin) => {
     const bestOf = bo || bestOfNow;
     const k = units[active].key;
     const hi = {
@@ -5944,8 +6011,9 @@ function Billiard({
     /* ★ 시간을 정해 두고 치는 방식(3~4인 개인전)에서는
        아무도 목표 점수에 닿지 못한 채 끝나는 판이 있다. 그때는 무승부다.
        전에는 점수가 앞선 사람을 억지로 1위로 올렸다. */
-    const drew = finishOrder.length === 0;
-    const w = drew ? "" : rank[0].key;
+    /* ★ 고르신 편이 있으면 그것을 따른다. 없으면 ★전과 똑같다 */
+    const w = forceWin || (finishOrder.length ? rank[0].key : "");
+    const drew = !w;
     setWinner(w);
     setLog(L => [...L, {
       no: gameNo,
@@ -5954,7 +6022,8 @@ function Billiard({
       drew,
       startAt: startAt || Date.now() - elapsed * 1000,
       endAt: Date.now(),
-      order: rank.map(u => u.key),
+      /* ★ 고르신 편을 ★맨 앞에 둔다 — 판별 줄의 좌우가 그 차례를 본다 */
+      order: w ? [w, ...rank.map(u => u.key).filter(x => x !== w)] : rank.map(u => u.key),
       /* ★ 목표에 닿은 사람 수 — 승점을 나중에 다시 셀 때 필요하다 (ptsOf) */
       done: finishOrder.length,
       reached: [...finishOrder],
@@ -7208,7 +7277,18 @@ function Billiard({
     /* ★ 8판 — 3인 이상은 선승제가 아니다 */
     const seriesWord = multiSeat ? `${bestOf}게임` : `${bestOf}판 ${need}선승제`;
     const line = bestOf === 1 ? "" : willEndSeries ? `이번 판으로 경기가 끝납니다 · ${seriesWord}` : `${units.map(u => willWins[u.key] || 0).join(" : ")} 가 됩니다 · ${seriesWord}`;
+    /* 🔴 2026-12-06 — ★앞선 편을 미리 고른다 [대표님].
+          ⚠ 수지가 서로 다를 수 있으므로 ★점수÷수지로 잰다 —
+            아래 rank 가 쓰는 자와 ★같은 자여야 한다. 다르면 고른 편과
+            판별 줄의 차례가 어긋난다.
+          ⛔ 두 편일 때만 띄운다. 3인 이상은 등수로 적으므로 갈래가 다르다 */
+    const ratioOf = u => Number(u.handi) > 0 ? sc(u.key) / Number(u.handi) : sc(u.key);
+    const byLead = [...units].sort((a2, b2) => ratioOf(b2) - ratioOf(a2));
+    const canPickWin = units.length === 2 && ratioOf(byLead[0]) > ratioOf(byLead[1]);
     return /*#__PURE__*/React.createElement(EndAsk, {
+      canPickWin: canPickWin,
+      leadKey: canPickWin ? byLead[0].key : "",
+      leadName: canPickWin ? byLead[0].name : "",
       names: units.map(u => `${u.name} ${sc(u.key)}`).join("  ·  "),
       drew: nowDrew,
       ranked: (units.find(u => u.key === finishOrder[0]) || {}).name || "",
@@ -7246,14 +7326,14 @@ function Billiard({
         setRunning(true);
         wakeOn();
       },
-      onNextGame: () => {
+      onNextGame: win => {
         setEndAsk(false);
-        finish("next");
+        finish("next", false, null, win || "");
       },
-      onFinishHere: () => {
+      onFinishHere: win => {
         setEndAsk(false);
         setSaveNow(true);
-        finish("done", true);
+        finish("done", true, null, win || "");
       },
       onWipe: () => {
         setEndAsk(false);
