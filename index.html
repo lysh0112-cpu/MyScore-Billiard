@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
-<!-- build: 1판-104 저장이 깨지던 것 고침 (1판-103 되돌림) -->
+<!-- build: 1판-105 저장 실패를 안 사라지게 알림 · 판 번호 표시 -->
 <title>큐보드 · CUEBOARD</title>
 <style>
   html{height:auto;}
@@ -192,6 +192,13 @@ if (typeof window !== "undefined" && !window.storage) {
     __shim: true
   };
 }
+/* 🔴 2026-12-16 — [대표님] 화면 어디에도 ★판 번호가 없어, 새 판이 내려왔는지
+      확인할 길이 없었다. 「안 고쳐졌다」와 「아직 옛 판이다」가 안 갈렸다.
+   ⇒ 문의하기 맨 아래에 작게 적는다.
+   ⚠ 맨 윗줄 <!-- build: … --> 와 ★함께 바꿀 것 */
+const BUILD = "1판-105";
+const BUILD_AT = "2026-12-16";
+
 const HUB = "score:hub:v1"; /* ★ My Score 가 쓰던 자료. 처음 켤 때 당구만 가져온다 */
 
 const ACCENT = "#E8B838";
@@ -9497,7 +9504,11 @@ function buildText(g, tail) {
 function Sheet({
   game,
   onClose,
-  say
+  say,
+  /* 🔴 2026-12-16 — ⛔ 저장이 깨졌는데도 ★「기록에 저장했습니다」가 떴다.
+        [골프온 교훈 ⑤ 「화면이 거짓말을 하면 안 된다」]
+     ⇒ 저장이 깨진 줄 알면 ★그렇게 적는다. 결과표 글은 그대로 보내실 수 있다. */
+  bad
 }) {
   const saved = !!game.justSaved;
   const [edit, setEdit] = useState(false);
@@ -9578,8 +9589,8 @@ function Sheet({
     }
   }, "닫기")), saved && /*#__PURE__*/React.createElement("div", {
     style: {
-      background: "rgba(232,184,56,.1)",
-      border: "1px solid rgba(232,184,56,.3)",
+      background: bad ? "rgba(192,86,78,.16)" : "rgba(232,184,56,.1)",
+      border: bad ? "1px solid #C0564E" : "1px solid rgba(232,184,56,.3)",
       borderRadius: 10,
       padding: "9px 11px",
       fontSize: 12.5,
@@ -9587,7 +9598,7 @@ function Sheet({
       marginBottom: 12,
       lineHeight: 1.6
     }
-  }, "✓ ", game.gamesSaved > 1 ? `${game.gamesSaved}게임을 ` : "", "기록에 저장했습니다. 아래 글을 그대로 보내시면 됩니다."), edit ? /*#__PURE__*/React.createElement("textarea", {
+  }, bad ? "⚠️ 이 기계에 저장하지 못했습니다 — 위 띠에서 [다시 저장하기] 를 눌러 주세요. 아래 글은 그대로 보내실 수 있습니다." : `✓ ${game.gamesSaved > 1 ? `${game.gamesSaved}게임을 ` : ""}기록에 저장했습니다. 아래 글을 그대로 보내시면 됩니다.`), edit ? /*#__PURE__*/React.createElement("textarea", {
     value: shown,
     onChange: e => setOutText(e.target.value),
     rows: 14,
@@ -15542,7 +15553,12 @@ function Ask({
       color: "rgba(244,238,223,.82)",
       fontWeight: 600
     }
-  }, "개인정보 보호책임자 "), CO.ceo, " (대표이사)"), /*#__PURE__*/React.createElement(LegalLinks, {
+  }, "개인정보 보호책임자 "), CO.ceo, " (대표이사)"), /*#__PURE__*/React.createElement("div", {
+    style: { marginTop: 11, paddingTop: 9, borderTop: "1px solid var(--line)",
+      display: "flex", justifyContent: "space-between", alignItems: "baseline",
+      color: "rgba(159,187,208,.55)" }
+  }, /*#__PURE__*/React.createElement("span", null, "큐보드 ", /*#__PURE__*/React.createElement("b", { style: { color: "var(--chalk)", fontWeight: 600 } }, BUILD)),
+     /*#__PURE__*/React.createElement("span", null, BUILD_AT)), /*#__PURE__*/React.createElement(LegalLinks, {
     style: {
       marginTop: 12,
       justifyContent: "flex-start"
@@ -15557,6 +15573,70 @@ function Ask({
 /* ── 앱 ─────────────────────────────────────
    ★ 종목 고르기가 없다. 열면 바로 홈(경기 준비)이다.
       하단은 ★네 칸 — 홈 · 기록 보기 · 동우회 · 문의하기 (2026-11-13 대표님) */
+/* 🔴🔴 2026-12-16 — [대표님 「어느 순간부터 … ★저장이 안되네」]
+      ⛔ 저장이 깨졌을 때 ★2.4초짜리 쪽지만 떴다. 당구대에서는 못 본다.
+        그래서 ★열흘치 기록을 잃고도 모르고 지나갔다.
+      ⇒ ★안 사라지는 띠. 저장이 될 때까지 남는다.
+      ⛔ ★닫는 단추를 두지 않는다 — 닫으면 또 모르고 지나간다. */
+function SaveWarn({ onRetry }) {
+  const [why, setWhy] = useState(false);
+  const bar = { flex: 1, borderRadius: 9, padding: "9px 0", fontSize: 13, fontWeight: 700 };
+  const line = (n, head, rest) => React.createElement("div", { style: { marginTop: 6 } },
+    n + " ", React.createElement("b", { style: { color: "var(--ivory)" } }, head), rest);
+  return React.createElement(React.Fragment, null,
+    React.createElement("div", {
+      style: { position: "fixed", top: 0, left: "50%", transform: "translateX(-50%)",
+        width: "100%", maxWidth: 520, zIndex: 95, padding: "10px 12px 0" }
+    }, React.createElement("div", {
+      style: { display: "flex", alignItems: "flex-start", gap: 10, padding: "12px 13px",
+        borderRadius: 12, background: "#3A1C1A", border: "1px solid #C0564E",
+        boxShadow: "0 6px 22px rgba(0,0,0,.45)" }
+    },
+      React.createElement("div", { style: { fontSize: 17, lineHeight: 1.2 } }, "\u26A0\uFE0F"),
+      React.createElement("div", { style: { flex: 1, minWidth: 0 } },
+        React.createElement("div", { style: { fontSize: 14, fontWeight: 800, color: "#FFBFB8" } },
+          "이 판이 아직 안 남았습니다"),
+        React.createElement("div", { style: { fontSize: 12.5, color: "#E3B6B1", paddingTop: 3, lineHeight: 1.55 } },
+          "이 기계에 저장하지 못했습니다. 앱을 닫으면 ",
+          React.createElement("b", { style: { color: "var(--ivory)" } }, "오늘 친 판이 사라집니다"), "."),
+        React.createElement("div", { style: { display: "flex", gap: 7, marginTop: 9 } },
+          React.createElement("button", {
+            onClick: () => onRetry(),
+            style: { ...bar, background: ACCENT, color: "#0A2438", border: "none" }
+          }, "다시 저장하기"),
+          React.createElement("button", {
+            onClick: () => setWhy(true),
+            style: { ...bar, background: "transparent", border: "1px solid rgba(255,191,184,.45)", color: "#E3B6B1" }
+          }, "왜 그런가요?"))))),
+    why && React.createElement("div", {
+      onClick: () => setWhy(false),
+      style: { position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", zIndex: 96,
+        display: "flex", alignItems: "center", justifyContent: "center", padding: 18 }
+    }, React.createElement("div", {
+      onClick: (ev) => ev.stopPropagation(),
+      style: { width: "100%", maxWidth: 400, background: "var(--bg)",
+        border: "1px solid var(--line)", borderRadius: 14, padding: 20 }
+    },
+      React.createElement("div", { style: { fontSize: 18, fontWeight: 700, marginBottom: 10 } },
+        "저장하지 못하는 까닭"),
+      React.createElement("div", { style: { fontSize: 13.5, color: "var(--chalk)", lineHeight: 1.8 } },
+        React.createElement("div", { style: { color: "var(--ivory)", fontWeight: 700, marginBottom: 6 } },
+          "이 셋 중 하나입니다"),
+        line("\u2460", "비밀 모드(시크릿)", " 로 열었습니다 — 보통 창에서 열어 주세요."),
+        line("\u2461", "카톡·문자의 링크", " 로 열었습니다 — 그 창은 저장칸이 따로입니다. 크롬에서 cue.myjae.kr 로 열어 주세요."),
+        line("\u2462", "저장 공간이 가득 찼습니다", " — 브라우저 설정에서 캐시를 비워 주세요."),
+        React.createElement("div", {
+          style: { marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--line)", color: "var(--ivory)" }
+        }, "로그인돼 있으면 ",
+          React.createElement("b", { style: { color: ACCENT } }, "서버에는 올라갑니다"),
+          ". 「내 정보 ▸ 지금 보관하기」를 눌러 두시면 기록을 잃지 않습니다.")),
+      React.createElement("button", {
+        onClick: () => setWhy(false),
+        className: "ghost",
+        style: { marginTop: 16 }
+      }, "닫기"))));
+}
+
 function App() {
   const [data, setData] = useState({
     games: []
@@ -15693,16 +15773,26 @@ function App() {
       setLoading(false);
     })();
   }, []);
+  /* ★ 저장은 ★여기 한 곳으로만 한다 (2026-12-16).
+        깨지면 ★안 사라지는 띠(SaveWarn)를 띄우고, 되면 저절로 내린다 */
+  const [saveBad, setSaveBad] = useState(false);
+  const keep = async n => {
+    try {
+      await window.storage.set(KEY, JSON.stringify(n));
+      setSaveBad(false);
+      return true;
+    } catch (e) {
+      setSaveBad(true);
+      return false;
+    }
+  };
   const save = async n => {
     setData(n);
     dataRef.current = n;
-    /* ⚠ 전에는 setToast 로만 띄워 ★안 사라졌다. say() 는 2.4초 뒤에 지운다.
-          글도 바꿨다 — 「저장 실패」 네 글자로는 무엇을 해야 할지 알 수 없다 [대표님] */
-    try {
-      await window.storage.set(KEY, JSON.stringify(n));
-    } catch (e) {
-      say("이 기계에 저장하지 못했습니다 · 저장 공간을 확인해 주세요");
-    }
+    await keep(n);
+  };
+  const saveRetry = async () => {
+    say(await keep(dataRef.current) ? "저장했습니다" : "아직 저장하지 못했습니다");
   };
   const toastT = useRef(null);
   const say = m => {
@@ -15719,9 +15809,8 @@ function App() {
     const n = fn(dataRef.current);
     dataRef.current = n;
     setData(n);
-    try {
-      await window.storage.set(KEY, JSON.stringify(n));
-    } catch (e) {}
+    /* ⚠ 전에는 ★말없이 삼켰다. 여기서 깨져도 기록은 안 남는다 — 함께 알린다 */
+    await keep(n);
   };
   const syncNow = async quiet => {
     if (syncing.current) return;
@@ -16078,6 +16167,7 @@ function App() {
         ⚠ 다만 justSaved 는 기록에 없는 일회용 표시라 다시 얹어준다.
           8판에서 openCard 로 똑같은 자리를 겪었다 */
   React.createElement(Sheet, {
+    bad: saveBad,
     game: (() => {
       const fresh = data.games.find(g => g.id === sheet.id);
       if (!fresh) return sheet;
@@ -16149,6 +16239,8 @@ function App() {
         say(String(e.message || "").includes("코드") ? "초대 코드가 맞지 않습니다" : e.message || "들어가지 못했습니다");
       }
     })
+  }), saveBad && !bareNow && /*#__PURE__*/React.createElement(SaveWarn, {
+    onRetry: saveRetry
   }), toast && /*#__PURE__*/React.createElement("div", {
     style: {
       position: "fixed",
