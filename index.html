@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
-<!-- build: 1판-103 무승부냐 점수 많은 쪽 승이냐 고르기 -->
+<!-- build: 1판-104 저장이 깨지던 것 고침 (1판-103 되돌림) -->
 <title>큐보드 · CUEBOARD</title>
 <style>
   html{height:auto;}
@@ -4287,7 +4287,14 @@ function EndAsk({
   /* ② 이 판으로 시리즈가 끝난다 */
   React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
     style: green,
-    onClick: onFinishHere
+    /* 🔴🔴 2026-12-16 — ⛔ 여기가 `onClick: onFinishHere` 였다.
+          그러면 React 가 ★누름 사건(event) 을 넘긴다. 1판-103 에서
+          onFinishHere(win) 로 바꾼 뒤로, 그 사건이 ★이긴 편 열쇠 자리로
+          들어갔다 — 저장할 때 JSON 으로 못 바꿔 ★판이 통째로 안 담겼다.
+          [대표님 「어느 순간부터 기록보기의 게임기록이 사라지고 저장이 안되네」]
+       ⇒ ★반드시 괄호를 씌워 빈 값을 넘긴다. 목표를 채운 판은 이긴 사람이
+         이미 정해져 있으므로 고를 것이 없다 */
+    onClick: () => onFinishHere("")
   }, single ? "기록하고 끝내기" : "경기 끝내기"), canGrow && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
     style: {
       ...blue,
@@ -4311,10 +4318,10 @@ function EndAsk({
   /* ① 목표는 채웠지만 시리즈는 아직 */
   React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
     style: blue,
-    onClick: onNextGame
+    onClick: () => onNextGame("")        /* ★ 사건을 넘기지 않는다 (위와 같은 까닭) */
   }, nextWord || `${nextNo}${unitWord}`, " 시작하기"), /*#__PURE__*/React.createElement("button", {
     style: line,
-    onClick: onFinishHere
+    onClick: () => onFinishHere("")      /* ★ 사건을 넘기지 않는다 (위와 같은 까닭) */
   }, "이번 판까지만 치고 끝내기"), /*#__PURE__*/React.createElement("button", {
     style: back,
     onClick: onBack
@@ -6011,8 +6018,15 @@ function Billiard({
     /* ★ 시간을 정해 두고 치는 방식(3~4인 개인전)에서는
        아무도 목표 점수에 닿지 못한 채 끝나는 판이 있다. 그때는 무승부다.
        전에는 점수가 앞선 사람을 억지로 1위로 올렸다. */
-    /* ★ 고르신 편이 있으면 그것을 따른다. 없으면 ★전과 똑같다 */
-    const w = forceWin || (finishOrder.length ? rank[0].key : "");
+    /* ★ 고르신 편이 있으면 그것을 따른다. 없으면 ★전과 똑같다.
+       ⛔⛔ 2026-12-16 — forceWin 을 ★그대로 믿으면 안 된다.
+          단추에서 괄호를 빠뜨리면 React 가 ★누름 사건을 넘긴다. 그것이
+          winnerKey 로 들어가면 JSON 으로 못 바꿔 ★저장이 통째로 깨지고,
+          결과표의 승자 이름도 빈칸이 되어 ★왼쪽 사람으로 잘못 적힌다.
+          [대표님 2026-12-16 「기록보기의 게임기록이 사라지고 저장이 안되네」]
+       ⇒ ★이 판에 실제로 있는 열쇠일 때만 받아들인다 */
+    const okWin = typeof forceWin === "string" && forceWin && units.some(u => u.key === forceWin) ? forceWin : "";
+    const w = okWin || (finishOrder.length ? rank[0].key : "");
     const drew = !w;
     setWinner(w);
     setLog(L => [...L, {
@@ -7326,14 +7340,17 @@ function Billiard({
         setRunning(true);
         wakeOn();
       },
+      /* ⚠ 2026-12-16 — ★글자만 받는다. 단추에서 괄호를 빠뜨리면 React 가
+            ★누름 사건을 넘기는데, 그것이 열쇠 자리로 들어가면 저장이 통째로
+            깨진다 (한 번 겪었다). 여기서 한 번 더 막는다 */
       onNextGame: win => {
         setEndAsk(false);
-        finish("next", false, null, win || "");
+        finish("next", false, null, typeof win === "string" ? win : "");
       },
       onFinishHere: win => {
         setEndAsk(false);
         setSaveNow(true);
-        finish("done", true, null, win || "");
+        finish("done", true, null, typeof win === "string" ? win : "");
       },
       onWipe: () => {
         setEndAsk(false);
