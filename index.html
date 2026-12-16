@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
-<!-- build: 1판-105 저장 실패를 안 사라지게 알림 · 판 번호 표시 -->
+<!-- build: 1판-106 기록 보기에서 그 자리로 동우회에 올리기 -->
 <title>큐보드 · CUEBOARD</title>
 <style>
   html{height:auto;}
@@ -196,7 +196,7 @@ if (typeof window !== "undefined" && !window.storage) {
       확인할 길이 없었다. 「안 고쳐졌다」와 「아직 옛 판이다」가 안 갈렸다.
    ⇒ 문의하기 맨 아래에 작게 적는다.
    ⚠ 맨 윗줄 <!-- build: … --> 와 ★함께 바꿀 것 */
-const BUILD = "1판-105";
+const BUILD = "1판-106";
 const BUILD_AT = "2026-12-16";
 
 const HUB = "score:hub:v1"; /* ★ My Score 가 쓰던 자료. 처음 켤 때 당구만 가져온다 */
@@ -8792,11 +8792,215 @@ function NameFixSheet({
     onClick: onClose
   }, "닫기"))));
 }
+
+/* ══════ 이 판을 동우회에 올리기 ══════
+   🔴 2026-12-16 — [대표님 「또 기록을 ★해당 동우회 기록으로 올릴 수 있어야 하고」]
+      ⛔ 전에는 길이 ★둘뿐이었다 — ① 경기 ★시작 전 설정에서 동우회 고르기,
+        ② 동우회 랭킹 화면의 [지난 기록 넣기]. 기록 보기에서 판을 보다가
+        「아, 이건 디딤돌 기록인데」 싶어도 ★그 자리에서 올릴 길이 없었다.
+        카드에는 ★빼기(삭제)만 있고 ★넣기가 없었다.
+   ⇒ 경기 카드에 [＋ 동우회] 를 두고, 누르면 동우회를 고르는 창을 띄운다.
+
+   ★ 여기서는 ★올리기만 한다. 빼는 것은 [삭제] 쪽에 이미 있다 —
+     한 자리에서 둘 다 되면 손가락이 헷갈리고, 빼기는 ★다른 분 성적까지 바꾼다.
+   ⚠ 명단에 없는 분이 있는지 ★올리기 전에 적어 둔다. 전에는 올리고 나서야
+     명단이 ★수지 0 으로 채워지거나 같은 사람이 ★둘로 갈라졌다.
+   ⚠ 서버에 올리는 일은 ★여기서 하지 않는다 — clubIds 가 바뀌면 clubTag 가
+     바뀌고, 그것을 보고 있는 effect 가 pushClubGames 를 부른다.
+     ⛔ 여기서 또 부르면 ★두 번 올라간다. */
+const namesOfMatch = (data, m) => {
+  const out = [];
+  (data && data.games || []).forEach(g => {
+    if (!m || (m.ids || []).indexOf(g.id) < 0) return;
+    (g.players || []).forEach(p => {
+      const n = String(p.name || "").trim();
+      if (n && out.indexOf(n) < 0) out.push(n);
+    });
+  });
+  return out;
+};
+/* 명단에 없는 분을 ★짧게 적는다 — 세 분 넘게 없으면 줄인다 */
+const missWord = (miss, total) => {
+  if (!miss.length) return `${total}명 다 명단에 있음`;
+  if (miss.length >= total) return `${total}명 다 명단에 없음`;
+  if (miss.length <= 2) return `${miss.join("·")} 님이 명단에 없음`;
+  return `${miss.slice(0, 2).join("·")} 외 ${miss.length - 2}명이 명단에 없음`;
+};
+function ClubPut({
+  data,
+  m,
+  onClose,
+  onPut
+}) {
+  const names = namesOfMatch(data, m);
+  const rows = clubsOf(data).map(c => {
+    const have = new Set(memsOf(c).map(x => String(x.name || "").trim()));
+    return {
+      c,
+      miss: names.filter(n => !have.has(n)),
+      on: (m.ids || []).some(id => {
+        const g = (data.games || []).find(x => x.id === id);
+        return !!g && inClub(g, c.id);
+      })
+    };
+  });
+  const open = rows.filter(r => !r.on);
+  const [pick, setPick] = useState([]);
+  const anyMiss = pick.some(id => ((rows.find(r => r.c.id === id) || {}).miss || []).length);
+  const tog = id => setPick(L => L.indexOf(id) >= 0 ? L.filter(x => x !== id) : [...L, id]);
+  return /*#__PURE__*/React.createElement("div", {
+    onClick: onClose,
+    style: {
+      position: "fixed",
+      inset: 0,
+      zIndex: 136,
+      background: "rgba(0,0,0,.62)",
+      display: "flex",
+      alignItems: "flex-end",
+      justifyContent: "center"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    onClick: e => e.stopPropagation(),
+    style: {
+      width: "100%",
+      maxWidth: 520,
+      background: "#0C2E46",
+      borderRadius: "16px 16px 0 0",
+      padding: "16px 14px 20px",
+      maxHeight: "86vh",
+      overflowY: "auto"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 15.5,
+      fontWeight: 700,
+      marginBottom: 4
+    }
+  }, "이 판을 어느 동우회에 올릴까요"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11.5,
+      color: "#6F8598",
+      lineHeight: 1.7,
+      marginBottom: 13
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "num"
+  }, md(m.date)), " · ", names.join(" · "), /*#__PURE__*/React.createElement("br", null), "여러 곳에 올려도 됩니다."), rows.length === 0 ? /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: "26px 0",
+      textAlign: "center",
+      fontSize: 13,
+      color: "var(--chalk)",
+      lineHeight: 1.8
+    }
+  }, "동우회가 없습니다.", /*#__PURE__*/React.createElement("br", null), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 11.5,
+      color: "#6F8598"
+    }
+  }, "먼저 동우회를 만들거나 초대를 받으세요.")) : rows.map(r => /*#__PURE__*/React.createElement("button", {
+    key: r.c.id,
+    onClick: () => r.on ? null : tog(r.c.id),
+    style: {
+      width: "100%",
+      display: "flex",
+      alignItems: "center",
+      gap: 10,
+      padding: "11px 2px",
+      borderTop: "1px solid var(--line)",
+      textAlign: "left",
+      opacity: r.on ? 0.55 : 1
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    "aria-hidden": "true",
+    style: {
+      width: 20,
+      height: 20,
+      flexShrink: 0,
+      borderRadius: 6,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      fontSize: 13,
+      fontWeight: 700,
+      background: pick.indexOf(r.c.id) >= 0 ? ACCENT : "transparent",
+      color: "#141200",
+      border: pick.indexOf(r.c.id) >= 0 ? "none" : "1px solid var(--line)"
+    }
+  }, pick.indexOf(r.c.id) >= 0 ? "✓" : ""), /*#__PURE__*/React.createElement("span", {
+    style: {
+      flex: 1,
+      minWidth: 0,
+      fontSize: 14,
+      color: "var(--ivory)",
+      whiteSpace: "nowrap",
+      overflow: "hidden",
+      textOverflow: "ellipsis"
+    }
+  }, r.c.name), /*#__PURE__*/React.createElement("span", {
+    style: {
+      flexShrink: 0,
+      fontSize: 11,
+      maxWidth: 148,
+      textAlign: "right",
+      lineHeight: 1.45,
+      color: r.on ? "#6F8598" : r.miss.length ? ACCENT : "#6F8598"
+    }
+  }, r.on ? "이미 올라가 있음" : missWord(r.miss, names.length)))), anyMiss && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 12,
+      padding: "10px 12px",
+      background: "rgba(232,184,56,.1)",
+      borderRadius: 9,
+      fontSize: 11.5,
+      lineHeight: 1.65,
+      color: ACCENT
+    }
+  }, "명단에 없는 분은 ", /*#__PURE__*/React.createElement("b", {
+    style: {
+      fontWeight: 700
+    }
+  }, "올릴 때 함께 명단에 넣습니다"), " — 그때 쓰던 수지도 같이 들어갑니다."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      marginTop: 14
+    }
+  }, open.length > 0 && /*#__PURE__*/React.createElement("button", {
+    /* ⚠ 이미 올라간 곳은 ★여기서 한 번 더 거른다. 줄을 누를 때도 막지만,
+          고른 뒤에 다른 기기에서 올라가는 수가 있다 (검사가 잡았다). */
+    onClick: () => onPut(pick.filter(id => open.some(r => r.c.id === id))),
+    style: {
+      flex: 1,
+      whiteSpace: "nowrap",
+      fontSize: 14.5,
+      fontWeight: 700,
+      background: pick.length ? ACCENT : "rgba(232,184,56,.22)",
+      color: pick.length ? "#141200" : "#7E8E9C",
+      borderRadius: 9,
+      padding: "12px 0"
+    }
+  }, "올리기"), /*#__PURE__*/React.createElement("button", {
+    className: "ghost",
+    onClick: onClose,
+    style: {
+      /* ⚠ .ghost 는 ★width:100% 다. 그대로 두면 옆에 선 [올리기] 가
+            ★세로로 눌려 「올 / 리 / 기」가 된다 (찍어 보고 알았다) */
+      width: "auto",
+      flexShrink: 0,
+      whiteSpace: "nowrap",
+      padding: "12px 18px",
+      borderRadius: 9,
+      fontSize: 14.5
+    }
+  }, "그냥 두기"))));
+}
 function MatchCard({
   m,
   onSheet,
   onDel,
   onFix,
+  onClub,
   extBy
 }) {
   const fin = [...m.score].sort((a, b) => m.many ? b.pt - a.pt : b.w - a.w);
@@ -9066,7 +9270,17 @@ function MatchCard({
       gap: 6,
       flexShrink: 0
     }
-  }, onFix && /*#__PURE__*/React.createElement("button", {
+  }, onClub && /*#__PURE__*/React.createElement("button", {
+    onClick: onClub,
+    style: {
+      fontSize: 11.5,
+      color: "var(--accent)",
+      whiteSpace: "nowrap",
+      border: "1px solid rgba(232,184,56,.5)",
+      borderRadius: 999,
+      padding: "4px 10px"
+    }
+  }, "＋ 동우회"), onFix && /*#__PURE__*/React.createElement("button", {
     onClick: onFix,
     style: {
       fontSize: 11.5,
@@ -9118,7 +9332,37 @@ function Log({
         ⇒ 동우회에 올라간 판이면 ★묻는다. 말없이 양쪽 다 지우면 다른 분들
           성적이 소리 없이 바뀌고, 내 것만 지우면 ★되살아난다. */
   const [delAsk, setDelAsk] = useState(null);
+  const [put, setPut] = useState(null); /* 동우회에 올리는 창 — 열려 있으면 그 경기 */
   const [delBusy, delOnce] = useOnce();
+
+  /* ★ 고른 동우회에 이 판을 올린다. takeSeries 가 ★명단과 그때 수지까지 함께
+        넣고, 선수마다 ★회원 번호(mid)도 붙여 준다 — 1판-98 에서 쓰던 그 길이다.
+     ⚠ 동우회를 하나 올릴 때마다 ★명단이 바뀌므로 clubById 를 ★다시 찾는다. */
+  const putClub = ids => {
+    if (!ids.length) {
+      say("올릴 동우회를 고르세요");
+      return;
+    }
+    const names = namesOfMatch(data, put);
+    let n = data;
+    const did = [];
+    ids.forEach(cid => {
+      const c = clubById(n, cid);
+      if (!c) return;
+      n = takeSeries(n, c, [{
+        ids: put.ids,
+        names
+      }], true, null);
+      did.push(c.name);
+    });
+    setPut(null);
+    if (!did.length) {
+      say("올리지 못했습니다");
+      return;
+    }
+    save(n);
+    say(`${did.join(" · ")}에 올렸습니다`);
+  };
   const clubsOfMatch = m => {
     const ids = new Set();
     (data.games || []).forEach(g => {
@@ -9233,9 +9477,18 @@ function Log({
       onSheet: () => openSheet(m.last),
       extBy: ext ? extBy[m.ids[0]] || "다른 분" : "",
       onDel: ext ? null : () => del(m),
-      onFix: ext ? null : () => setFix(m)
+      onFix: ext ? null : () => setFix(m),
+      onClub: ext ? null : () => setPut(m)
     });
-  })())), delAsk && /*#__PURE__*/React.createElement("div", {
+  })())), put && /*#__PURE__*/React.createElement(ClubPut, {
+    /* ⚠ key 를 판마다 달리 준다 — 안 주면 다른 판을 열었을 때
+          ★앞서 골라 둔 것이 그대로 남는다 (검사가 잡았다) */
+    key: put.key || put.ids[0],
+    data: data,
+    m: put,
+    onClose: () => setPut(null),
+    onPut: putClub
+  }), delAsk && /*#__PURE__*/React.createElement("div", {
     onClick: () => setDelAsk(null),
     style: {
       position: "fixed",
