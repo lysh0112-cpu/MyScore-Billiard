@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
-<!-- build: 1판-109 지난 기록 불러오는 길을 드러낸다 -->
+<!-- build: 1판-110 복식에서 사람별 표를 뺀다 -->
 <title>큐보드 · CUEBOARD</title>
 <style>
   html{height:auto;}
@@ -196,7 +196,7 @@ if (typeof window !== "undefined" && !window.storage) {
       확인할 길이 없었다. 「안 고쳐졌다」와 「아직 옛 판이다」가 안 갈렸다.
    ⇒ 문의하기 맨 아래에 작게 적는다.
    ⚠ 맨 윗줄 <!-- build: … --> 와 ★함께 바꿀 것 */
-const BUILD = "1판-109";
+const BUILD = "1판-110";
 const BUILD_AT = "2026-12-22";
 
 const HUB = "score:hub:v1"; /* ★ My Score 가 쓰던 자료. 처음 켤 때 당구만 가져온다 */
@@ -10747,15 +10747,17 @@ const teamWon = (g, t) => g.drew ? null : typeof t.win === "boolean" ? t.win : (
 const dblTally = gs => {
   const P = {},
     K = {};
-  const bump = (box, id, name, won) => {
+  const bump = (box, id, name, won, mem) => {
     const r = box[id] || (box[id] = {
       id,
       name,
+      mem: mem || [name],
       n: 0,
       w: 0,
       d: 0,
       l: 0
     });
+    if (mem) r.mem = mem; /* ★ 내 줄을 밝히려면 ★누가 들었는지 알아야 한다 */
     r.name = name; /* ★ 가장 나중 판의 이름으로 적는다 — 줄마다 차례가 달라 보이지 않게 */
     r.n++;
     if (won === null) r.d++;else if (won) r.w++;else r.l++;
@@ -10765,8 +10767,8 @@ const dblTally = gs => {
     const mem = (t.members || []).map(x => String(x || "").trim()).filter(Boolean);
     if (!mem.length) return;
     const won = teamWon(g, t);
-    bump(K, pairKey(mem), mem.join(" · "), won);
-    mem.forEach(nm => bump(P, nm, nm, won));
+    bump(K, pairKey(mem), mem.join(" · "), won, mem);
+    mem.forEach(nm => bump(P, nm, nm, won, [nm]));
   }));
   const ord = (a, b) => b.n - a.n || b.w - a.w || a.name.localeCompare(b.name, "ko");
   return {
@@ -10877,16 +10879,19 @@ function ClubDouble({
       width: 66,
       textAlign: "right"
     }
-  }, "승-무-패"))), /*#__PURE__*/React.createElement("tbody", null, rows.map((r, i) => /*#__PURE__*/React.createElement("tr", {
+  }, "승-무-패"))), /*#__PURE__*/React.createElement("tbody", null, rows.map((r, i) => {
+    /* ★ 내가 든 줄을 밝힌다 — 짝 줄은 ★열쇠가 이름이 아니므로 ★든 사람으로 본다 */
+    const mine = !!me && (r.mem || []).indexOf(me) >= 0;
+    return /*#__PURE__*/React.createElement("tr", {
     key: r.id,
     style: {
-      background: r.id === me ? "rgba(232,184,56,.09)" : "transparent"
+      background: mine ? "rgba(232,184,56,.09)" : "transparent"
     }
   }, /*#__PURE__*/React.createElement("td", {
     style: {
       padding: "7px 0",
       fontWeight: 600,
-      color: r.id === me ? ACCENT : "inherit",
+      color: mine ? ACCENT : "inherit",
       overflow: "hidden",
       textOverflow: "ellipsis",
       whiteSpace: "nowrap",
@@ -10909,7 +10914,8 @@ function ClubDouble({
       ...TD,
       color: r.w > r.l ? ACCENT : "#9FBBD0"
     }
-  }, wl(r))))))));
+  }, wl(r)));
+  })))));
   if (!gs.length) return /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: 16,
@@ -10936,11 +10942,11 @@ function ClubDouble({
       borderTop: "1px solid var(--line)"
     }
   }, "새로 치실 때는 시작 화면 맨 위에서 이 동우회를 고르시면 그때부터 저절로 쌓입니다."));
+  /* 🔴 2026-12-22 — ★사람별 표를 뺐다 [대표님 「복식게임기록은 ★사람별 전적은
+        필요없는 것 같아」]. 짝이 거의 고정이라 ★짝 전적과 같은 값이 두 번 적혔다 —
+        김성곤 4판 2-1-1 · 류승현 4판 2-1-1 · 짝 「류승현·김성곤」 4판 2-1-1.
+     ⚠ 셈(dblTally)은 ★그대로 둔다 — 다시 찾으실 수 있고, 검사가 지키고 있다. */
   return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Box, {
-    title: "사람별",
-    head: "이름",
-    rows: people
-  }), /*#__PURE__*/React.createElement(Box, {
     title: "짝 전적",
     head: "짝",
     rows: pairs

@@ -128,12 +128,15 @@ const BOUND = ['2026-09-22', '2026-12-22'];
   });
   await act(async () => { await new Promise((r) => setTimeout(r, 60)); });
   const t = T();
-  ok('사람별 표가 있다', t.includes('사람별'));
+  /* 🔴 2026-12-22 — 사람별 표는 ★뺐다 [대표님 「복식게임기록은 사람별 전적은
+        필요없는 것 같아」]. 짝이 거의 고정이라 ★짝 전적과 같은 값이 두 번 적혔다. */
+  ok('사람별 표는 없앴다', !t.includes('사람별'));
   ok('짝 전적 표가 있다', t.includes('짝 전적'));
   ok('경기 기록이 있다', t.includes('경기 기록'));
   ok('머리글이 승-무-패', t.includes('승-무-패'));
-  ok('사람별 셈이 보인다', /류승현\s*3\s*3-0-0/.test(t));
+  ok('짝 전적 셈이 보인다', /이성욱 · 류승현\s*2\s*2-0-0/.test(t));
   ok('짝 전적이 보인다', t.includes('이성욱 · 류승현'));
+  ok('셈 자체는 그대로 둔다 — 다시 찾으실 수 있게', G.dblTally(gs).people.length === 4);
   ok('판별 점수가 보인다', t.includes('24 : 17') && t.includes('24 : 21') && t.includes('24 : 19'));
   ok('날짜와 요일을 적는다', t.includes('12/19 (토)'));
   ok('이닝과 당구장을 적는다', t.includes('38이닝') && t.includes('직방'));
