@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
-<!-- build: 1판-108 동우회 — 단식·복식을 갈라 본다 -->
+<!-- build: 1판-109 지난 기록 불러오는 길을 드러낸다 -->
 <title>큐보드 · CUEBOARD</title>
 <style>
   html{height:auto;}
@@ -196,7 +196,7 @@ if (typeof window !== "undefined" && !window.storage) {
       확인할 길이 없었다. 「안 고쳐졌다」와 「아직 옛 판이다」가 안 갈렸다.
    ⇒ 문의하기 맨 아래에 작게 적는다.
    ⚠ 맨 윗줄 <!-- build: … --> 와 ★함께 바꿀 것 */
-const BUILD = "1판-108";
+const BUILD = "1판-109";
 const BUILD_AT = "2026-12-22";
 
 const HUB = "score:hub:v1"; /* ★ My Score 가 쓰던 자료. 처음 켤 때 당구만 가져온다 */
@@ -10774,10 +10774,52 @@ const dblTally = gs => {
     pairs: Object.values(K).sort(ord)
   };
 };
+/* ══════ 「지난 기록 불러오기」 — 비어 있는 화면에 ★길을 둔다 ══════
+   🔴 2026-12-22 — [대표님 「★신기록말고도 보관되어있는 ★기존 기록들을
+        불러올 수 있도록 해줘」]
+   ★ 재 보니 길은 ★이미 있었다 — [＋ 기록 보기에서 골라 넣기] 를 누르면
+     예전 복식 판까지 다 나온다. 막힌 데가 없다.
+   ⛔ 그런데 비어 있을 때 화면이 이렇게 말하고 있었다 —
+       「새 게임을 시작할 때 맨 위에서 이 동우회를 골라야 ★여기에 쌓입니다」
+     ⇒ 「★새로 쳐야만 쌓인다」로 읽힌다. 바로 위에 단추가 있는데도.
+   ⇒ 비어 있는 자리에 ★단추를 직접 둔다. 불러올 것이 ★몇 판인지도 적는다. */
+const LoadPast = ({
+  n,
+  nt,
+  onPick
+}) => !n ? null : /*#__PURE__*/React.createElement("div", {
+  style: {
+    marginTop: 14
+  }
+}, /*#__PURE__*/React.createElement("button", {
+  onClick: onPick,
+  style: {
+    width: "100%",
+    padding: "12px 0",
+    borderRadius: 10,
+    fontSize: 14,
+    fontWeight: 700,
+    color: ACCENT,
+    border: "1px solid " + ACCENT
+  }
+}, "📥 지난 기록 불러오기"), /*#__PURE__*/React.createElement("div", {
+  style: {
+    fontSize: 11.5,
+    color: "#6F8598",
+    marginTop: 7
+  }
+}, "동우회 없는 기록 ", /*#__PURE__*/React.createElement("span", {
+  className: "num"
+}, n), "판", nt > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, " · 그중 복식 ", /*#__PURE__*/React.createElement("span", {
+  className: "num"
+}, nt), "판")));
 function ClubDouble({
   gs,
   me,
-  onSheet
+  onSheet,
+  pastN,
+  pastT,
+  onPick
 }) {
   const { people, pairs } = useMemo(() => dblTally(gs), [gs]);
   /* ⚠ 이름 칸이 width:100% 라 ★남은 칸을 짓눌러 「3- / 0- / 0」 으로 깨진다.
@@ -10880,12 +10922,20 @@ function ClubDouble({
       lineHeight: 1.9,
       color: "var(--chalk)"
     }
-  }, "이 기간에 복식 기록이 없습니다.", /*#__PURE__*/React.createElement("br", null), /*#__PURE__*/React.createElement("span", {
+  }, "이 기간에 친 ", /*#__PURE__*/React.createElement("b", null, "복식"), " 기록이 없습니다.", /*#__PURE__*/React.createElement(LoadPast, {
+    n: pastN,
+    nt: pastT,
+    onPick: onPick
+  }), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 11.5,
-      color: "#6F8598"
+      color: "#6F8598",
+      lineHeight: 1.7,
+      marginTop: 14,
+      paddingTop: 12,
+      borderTop: "1px solid var(--line)"
     }
-  }, "기간을 넓혀 보시거나, 기록 보기에서 ", /*#__PURE__*/React.createElement("b", null, "[＋ 동우회]"), " 로 올려 주세요."));
+  }, "새로 치실 때는 시작 화면 맨 위에서 이 동우회를 고르시면 그때부터 저절로 쌓입니다."));
   return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Box, {
     title: "사람별",
     head: "이름",
@@ -11464,6 +11514,8 @@ function ClubRank({
 
   /* 동우회 없이 친 판 — 아직 어느 동우회에도 안 든 것만 */
   const orphan = useMemo(() => bilGames(data.games).filter(noClub), [data.games]);
+  /* ★ 그중 복식이 몇 판인가 — 빈 화면에서 불러올 것이 있는지 미리 적는다 */
+  const orphanT = useMemo(() => orphan.filter(g => g.team).length, [orphan]);
   const [pick, setPick] = useState(false); /* 기록 보기에서 골라 넣는 창 */
   /* ⚠ 훅은 ★그리는 자리(JSX)에 두지 않는다 — 차례가 흐트러질 수 있다 */
   const briefs = useMemo(() => seriesBrief(data.games, clubsOf(data)), [data.games]);
@@ -11928,10 +11980,28 @@ function ClubRank({
           ★세 줄만 보이는데 5명이라 하는 꼴이 된다. 판 수는 그대로다 —
           비회원과 친 판도 ★우리 동우회에서 친 판이다. */,
     tail: kind === "team" ? ` · ${mode === "3" ? "3쿠션" : "4구"} · 복식 ${dgs.length}판` : ` · ${mode === "3" ? "3쿠션" : "4구"} · ${who === "mem" ? rows.filter(isMem).length : rows.length}명 · ${games}판`
+  }),
+  /* ⚠ 고르는 창은 ★갈래 밖에 둔다 — 단식 쪽 안에 두었더니 ★복식 화면에서
+        [지난 기록 불러오기] 를 눌러도 창이 안 떴다 (검사가 잡았다) */
+  /*#__PURE__*/
+  React.createElement(PickGamesSheet, {
+    open: pick,
+    club: club,
+    list: briefs,
+    onClose: () => setPick(false),
+    onTake: (picked, addMem) => {
+      save(takeSeries(data, club, picked, addMem, briefs));
+      const n = picked.reduce((a, t) => a + t.n, 0);
+      say(`${club.name} · ${picked.length}경기 ${n}판`);
+      setPick(false);
+    }
   }), kind === "team" ? /*#__PURE__*/React.createElement(ClubDouble, {
     gs: dgs,
     me: meName,
-    onSheet: openSheet
+    onSheet: openSheet,
+    pastN: orphan.length,
+    pastT: orphanT,
+    onPick: () => setPick(true)
   }) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     style: {
       height: 11
@@ -12283,17 +12353,6 @@ function ClubRank({
     busy: tdBusy,
     onClose: () => setTidy(false),
     onDel: r => tdOnce(() => cgDel(r))
-  }), /*#__PURE__*/React.createElement(PickGamesSheet, {
-    open: pick,
-    club: club,
-    list: briefs,
-    onClose: () => setPick(false),
-    onTake: (picked, addMem) => {
-      save(takeSeries(data, club, picked, addMem, briefs));
-      const n = picked.reduce((a, t) => a + t.n, 0);
-      say(`${club.name} · ${picked.length}경기 ${n}판`);
-      setPick(false);
-    }
   }), rows.length === 0 ? (
   /* 🔴 2026-11-21 — ⛔ 전에는 ★「없습니다」라고만 했다. 기록은 ★있는데
         종목이나 기간 때문에 안 보일 뿐인 때가 있다 — 그러면 ★거짓말이다.
@@ -12308,12 +12367,20 @@ function ClubRank({
         color: "var(--chalk)",
         lineHeight: 1.9
       }
-    }, "이 기간에 친 기록이 없습니다.", /*#__PURE__*/React.createElement("br", null), /*#__PURE__*/React.createElement("span", {
+    }, "이 기간에 친 기록이 없습니다.", /*#__PURE__*/React.createElement(LoadPast, {
+      n: orphan.length,
+      nt: orphanT,
+      onPick: () => setPick(true)
+    }), /*#__PURE__*/React.createElement("div", {
       style: {
-        fontSize: 12,
-        color: "#6F8598"
+        fontSize: 11.5,
+        color: "#6F8598",
+        lineHeight: 1.7,
+        marginTop: 14,
+        paddingTop: 12,
+        borderTop: "1px solid var(--line)"
       }
-    }, "새 게임을 시작할 때 맨 위에서", /*#__PURE__*/React.createElement("br", null), "이 동우회를 골라야 여기에 쌓입니다."));
+    }, "새로 치실 때는 시작 화면 맨 위에서 이 동우회를 고르시면 그때부터 저절로 쌓입니다."));
     const goWord = hit.why === "mode" ? hit.mode === "3" ? "3쿠션 보기" : "4구 보기" : hit.range === "1y" ? "1년 보기" : "전부 보기";
     return /*#__PURE__*/React.createElement("div", {
       style: {
@@ -13889,6 +13956,11 @@ function PickGamesSheet({
 }) {
   const [sel, setSel] = useState({});
   const [addMem, setAddMem] = useState(true);
+  /* 🔴 2026-12-22 — [대표님 「신기록말고도 ★보관되어있는 기존 기록들을
+        불러올 수 있도록 해줘」]. 판이 쌓이면 ★복식만 찾아내기가 어렵다.
+     ⚠ [모두 고르기] 는 ★지금 걸러 보고 있는 것에만 건다 —
+       복식만 보는 중에 눌렀는데 ★단식까지 딸려 들어가면 안 된다. */
+  const [kf, setKf] = useState("all"); /* all | solo | team */
   useEffect(() => {
     if (!open) return;
     const init = {};
@@ -13899,12 +13971,18 @@ function PickGamesSheet({
     });
     setSel(init);
     setAddMem(true);
+    setKf("all");
   }, [open, list.length]); // eslint-disable-line
   if (!open) return null;
   const on = list.filter(t => sel[t.key]);
   const added = on.filter(t => t.cids.indexOf(club.id) < 0).length;
   const dropped = list.filter(t => !sel[t.key] && t.cids.indexOf(club.id) >= 0).length;
-  const allOn = on.length === list.length;
+  /* ★ 보이는 것만 센다 — 안 보이는 판의 체크는 ★그대로 둔다 */
+  const nSolo = list.filter(t => !t.team).length;
+  const nTeam = list.filter(t => t.team).length;
+  const shown = kf === "all" ? list : list.filter(t => kf === "team" ? t.team : !t.team);
+  const allOn = shown.length > 0 && shown.every(t => sel[t.key]);
+  const kw = kf === "team" ? "복식 " : kf === "solo" ? "단식 " : "";
   return /*#__PURE__*/React.createElement("div", {
     onClick: onClose,
     style: {
@@ -13944,7 +14022,20 @@ function PickGamesSheet({
     style: {
       color: "var(--ivory)"
     }
-  }, "체크한 경기"), "가 「", club.name, "」 기록이 됩니다. 체크를 풀면 이 동우회에서만 빠집니다. 한 자리에서 친 판은 한 줄로 묶여 있습니다."), /*#__PURE__*/React.createElement("div", {
+  }, "체크한 경기"), "가 「", club.name, "」 기록이 됩니다. 체크를 풀면 이 동우회에서만 빠집니다. 한 자리에서 친 판은 한 줄로 묶여 있습니다."),
+  /* ★ 단식·복식 거르개 — [모두 고르기] ★앞에 선다. 거르고 ▸ 고르는 차례라야
+        맞다 (뒤에 두었더니 순서가 거꾸로 읽혔다).
+     ⚠ 복식이 한 판도 없으면 ★안 띄운다 — 쓸데없는 줄이다. */
+  nTeam > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 11
+    }
+  }, /*#__PURE__*/React.createElement(Pills, {
+    cols: "repeat(3,1fr)",
+    value: kf,
+    set: setKf,
+    items: [["all", `전체 ${list.length}`], ["solo", `단식 ${nSolo}`], ["team", `복식 ${nTeam}`]]
+  })), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: 8,
@@ -13952,13 +14043,16 @@ function PickGamesSheet({
       flexWrap: "wrap"
     }
   }, /*#__PURE__*/React.createElement("button", {
-    onClick: () => {
-      const n = {};
-      if (!allOn) list.forEach(t => {
-        n[t.key] = true;
+    /* ⚠ 안 보이는 판은 ★건드리지 않는다 — sel 을 통째로 갈아엎지 말 것 */
+    onClick: () => setSel(o => {
+      const n = {
+        ...o
+      };
+      shown.forEach(t => {
+        n[t.key] = !allOn;
       });
-      setSel(n);
-    },
+      return n;
+    }),
     style: {
       padding: "7px 11px",
       borderRadius: 8,
@@ -13966,7 +14060,7 @@ function PickGamesSheet({
       color: ACCENT,
       border: "1px solid rgba(232,184,56,.4)"
     }
-  }, allOn ? "모두 풀기" : "모두 고르기"), /*#__PURE__*/React.createElement("button", {
+  }, allOn ? `${kw}모두 풀기` : `${kw}${shown.length}판 모두 고르기`), /*#__PURE__*/React.createElement("button", {
     onClick: () => setAddMem(v => !v),
     style: {
       padding: "7px 11px",
@@ -13983,14 +14077,14 @@ function PickGamesSheet({
       flex: 1,
       minHeight: 80
     }
-  }, list.length === 0 && /*#__PURE__*/React.createElement("div", {
+  }, shown.length === 0 && /*#__PURE__*/React.createElement("div", {
     style: {
       padding: "30px 0",
       textAlign: "center",
       fontSize: 13,
       color: "var(--chalk)"
     }
-  }, "기록 보기에 친 기록이 없습니다"), list.map(t => {
+  }, list.length === 0 ? "기록 보기에 친 기록이 없습니다" : `${kw.trim()} 기록이 없습니다`), shown.map(t => {
     const here = t.cids.indexOf(club.id) >= 0;
     const others = t.clubNames.filter((_, k) => t.cids[k] !== club.id);
     return /*#__PURE__*/React.createElement("button", {

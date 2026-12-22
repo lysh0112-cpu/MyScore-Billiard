@@ -153,12 +153,23 @@ const BOUND = ['2026-09-22', '2026-12-22'];
   /* ════ 6. 복식이 없을 때 ════ */
   console.log('=== 6. 복식이 없을 때 ===');
   await act(async () => { root.render(null); });
-  await act(async () => { root.render(React.createElement(G.ClubDouble, { gs: [], me: '류승현', onSheet: () => {} })); });
+  await act(async () => { root.render(React.createElement(G.ClubDouble, { gs: [], me: '류승현', onSheet: () => {}, pastN: 0, pastT: 0, onPick: () => {} })); });
   await act(async () => { await new Promise((r) => setTimeout(r, 60)); });
   const t6 = T();
   ok('없다고 말해 준다', t6.includes('복식 기록이 없습니다'));
-  ok('어떻게 넣는지 알려 준다', t6.includes('[＋ 동우회]'));
+  ok('새로 치는 길을 알려 준다', t6.includes('새로 치실 때는'));
+  ok('불러올 것이 없으면 단추를 안 띄운다', !t6.includes('지난 기록 불러오기'));
   ok('빈 표를 안 그린다', !t6.includes('짝 전적'));
+  /* 불러올 것이 있으면 ★그 자리에 단추가 선다 (1판-109) */
+  let asked = 0;
+  await act(async () => { root.render(null); });
+  await act(async () => { root.render(React.createElement(G.ClubDouble, { gs: [], me: '류승현', onSheet: () => {}, pastN: 5, pastT: 3, onPick: () => { asked++; } })); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 60)); });
+  const t6b = T();
+  ok('불러올 것이 있으면 단추가 뜬다', t6b.includes('지난 기록 불러오기'));
+  ok('몇 판인지 적는다', t6b.includes('동우회 없는 기록 5판') && t6b.includes('그중 복식 3판'));
+  await click(inc('지난 기록 불러오기'), '📥 지난 기록 불러오기');
+  ok('누르면 고르는 창을 부른다', asked === 1);
 
   /* ════ 7. 동우회 화면 전체 — 단추와 섞임 ════ */
   console.log('=== 7. 동우회 화면에서 눌러 보기 ===');
