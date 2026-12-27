@@ -11290,7 +11290,11 @@ function ClubRank({
     from: bound[0],
     to: bound[1],
     withTeam: team
-  }).length, [data.games, club.id, mode, bound, team]);
+    /* ⛔ 2026-12-27 — ★data.pool 이 빠져 있었다. allGames 는 pool(남이 올린 판)
+          까지 보는데, 그것이 들어와도 ★이 숫자는 다시 안 셌다.
+       ⇒ 바로 아래 rows 는 pool 을 보고 있어서 ★표와 숫자가 어긋났다.
+          [단식 N판] 단추에도 이 숫자가 쓰인다. */
+  }).length, [data.games, data.pool, club.id, mode, bound, team]);
   /* ★ 복식 판 — 단추에 ★판 수를 적어 둔다. 전에는 「4판」만 적혀 있어
         복식 3판이 ★있는 줄도 모르셨다 [대표님] */
   const dgs = useMemo(() => dblGames(data, club.id, mode, bound), [data.games, data.pool, club.id, mode, bound]); // eslint-disable-line
