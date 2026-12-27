@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
-<!-- build: 1판-113 돌아가기 줄을 화면에 붙인다 -->
+<!-- build: 1판-114 「이미 올라가 있음」이 서버를 보고 말한다 -->
 <title>큐보드 · CUEBOARD</title>
 <style>
   html{height:auto;}
@@ -196,7 +196,7 @@ if (typeof window !== "undefined" && !window.storage) {
       확인할 길이 없었다. 「안 고쳐졌다」와 「아직 옛 판이다」가 안 갈렸다.
    ⇒ 문의하기 맨 아래에 작게 적는다.
    ⚠ 맨 윗줄 <!-- build: … --> 와 ★함께 바꿀 것 */
-const BUILD = "1판-113";
+const BUILD = "1판-114";
 const BUILD_AT = "2026-12-28";
 
 const HUB = "score:hub:v1"; /* ★ My Score 가 쓰던 자료. 처음 켤 때 당구만 가져온다 */
@@ -8102,6 +8102,12 @@ function rankOne(games, key, opt) {
     rows.push({
       id: g.id,
       date: g.date,
+      /* 🔴 2026-12-28 — [대표님 사진 「★이름 없음 님 에버 0.390」]
+            ⛔ 머리글 이름을 ★다른 질의로 다시 찾고 있었다 (rankList 를
+              ★전체 기간 · 복식 포함으로 한 번 더 돌려 key 로 찾기).
+              가르는 자가 달라 ★못 찾으면 그대로 「이름 없음」이 됐다.
+         ⇒ ★여기서 이미 그 사람을 찾아 놓았다. 이름을 ★함께 들고 간다. */
+      myName: String(me.name || "").trim(),
       gameNo: Number(g.gameNo) || 1,
       my: Number(me.score) || 0,
       inn: Number(me.inn) || 1,
@@ -8950,13 +8956,26 @@ function ClubPut({
     return {
       c,
       miss: names.filter(n => !have.has(n)),
+      /* 🔴🔴 2026-12-28 — [대표님 「기록보기에는 12/27 어제 김경석하고 기록은
+            있지만 ★동우회엔 안올라가 있어」 + 사진에는 「이미 올라가 있음」]
+         ⛔ 「이미 올라가 있음」을 ★내 폰의 꼬리표(clubIds)만 보고 적었다.
+           서버에 ★안 올라간 판도 그렇게 적혔다. 그래서 대표님은 올린 줄
+           아셨는데 ★다른 분들 화면에는 없었다 — 화면이 거짓말을 했다.
+         ⇒ ★서버 꼬리표(cup)까지 본다. 셋으로 가른다 —
+             on   서버에도 올라가 있다          → 못 고름
+             mine 내 폰에만 있다 (아직 안 갔다) → 못 고름 · ★그렇게 적는다
+             (아무것도 없음)                    → 고를 수 있다 */
       on: (m.ids || []).some(id => {
         const g = (data.games || []).find(x => x.id === id);
-        return !!g && inClub(g, c.id);
+        return !!g && cupOf(g).indexOf(c.id) >= 0;
+      }),
+      mine: (m.ids || []).some(id => {
+        const g = (data.games || []).find(x => x.id === id);
+        return !!g && inClub(g, c.id) && cupOf(g).indexOf(c.id) < 0;
       })
     };
   });
-  const open = rows.filter(r => !r.on);
+  const open = rows.filter(r => !r.on && !r.mine);
   const [pick, setPick] = useState([]);
   const anyMiss = pick.some(id => ((rows.find(r => r.c.id === id) || {}).miss || []).length);
   const tog = id => setPick(L => L.indexOf(id) >= 0 ? L.filter(x => x !== id) : [...L, id]);
@@ -9012,7 +9031,7 @@ function ClubPut({
     }
   }, "먼저 동우회를 만들거나 초대를 받으세요.")) : rows.map(r => /*#__PURE__*/React.createElement("button", {
     key: r.c.id,
-    onClick: () => r.on ? null : tog(r.c.id),
+    onClick: () => r.on || r.mine ? null : tog(r.c.id),
     style: {
       width: "100%",
       display: "flex",
@@ -9021,7 +9040,7 @@ function ClubPut({
       padding: "11px 2px",
       borderTop: "1px solid var(--line)",
       textAlign: "left",
-      opacity: r.on ? 0.55 : 1
+      opacity: r.on || r.mine ? 0.55 : 1
     }
   }, /*#__PURE__*/React.createElement("span", {
     "aria-hidden": "true",
@@ -9056,9 +9075,9 @@ function ClubPut({
       maxWidth: 148,
       textAlign: "right",
       lineHeight: 1.45,
-      color: r.on ? "#6F8598" : r.miss.length ? ACCENT : "#6F8598"
+      color: r.on ? "#6F8598" : r.mine ? "#E8B838" : r.miss.length ? ACCENT : "#6F8598"
     }
-  }, r.on ? "이미 올라가 있음" : missWord(r.miss, names.length)))), anyMiss && /*#__PURE__*/React.createElement("div", {
+  }, r.on ? "이미 올라가 있음" : r.mine ? "이 폰에만 있음 — 아직 서버에 안 갔습니다" : missWord(r.miss, names.length)))), anyMiss && /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: 12,
       padding: "10px 12px",
@@ -12866,7 +12885,14 @@ function ClubMember({
     oneNames: oneSet(data, club.id)
   }).find(x => x.key === mkey) || {}).name : "" : "";
   const me = memById(club, mkey);
-  const title = me && me.name || nm || "이름 없음";
+  /* ⚠ 2026-12-28 — 마지막 기댈 곳은 ★그 사람의 판에 적힌 이름이다.
+        그것마저 없을 때만 「이름 없음」이라 적는다. */
+  const rowName = (o.rows.find(r => r.myName) || {}).myName || "";
+  /* ★ 차례 — ① 명단에 적힌 이름 ② ★이 화면이 실제로 센 판에 적힌 이름
+        ③ 옛 질의 ④ 그래도 없으면 「이름 없음」.
+     ⚠ ②를 ③보다 ★앞에 둔다 — ②는 이 화면과 ★같은 자로 고른 사람이고,
+       ③은 ★다른 자(복식 포함·전체 기간)로 다시 찾는 것이라 어긋날 수 있다. */
+  const title = me && me.name || rowName || nm || "이름 없음";
   /* ⚠ foe 에는 ★사람 열쇠(알약)나 ★묶음 열쇠(표의 줄)가 들어온다.
         묶음 열쇠에는 「|」가 들어 있다 — 혼자면 없다 */
   const isMate = foe.indexOf("|") >= 0;

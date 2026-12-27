@@ -172,6 +172,33 @@ const mIn = { ids: ['g_in'], date: '2026-12-11', key: 'k2' };
   console.log('  이미 올라간 곳을 누르고 올리기 →', JSON.stringify(got));
   ok('이미 올라간 곳은 못 고른다', Array.isArray(got) && got.length === 0);
 
+  /* ════ 5-나. 🔴 2026-12-28 — 내 폰에만 있는 판 ════
+     [대표님 「기록보기에는 12/27 어제 김경석하고 기록은 있지만 ★동우회엔
+      안올라가 있어」 — 그런데 창에는 ★「이미 올라가 있음」이 떠 있었다]
+     ⛔ 꼬리표(clubIds)만 보고 적어서, ★서버에 안 간 판도 올라간 것처럼 보였다.
+        대표님은 올린 줄 아셨는데 ★다른 분들 화면에는 없었다. */
+  console.log('=== 5-나. 내 폰에만 있고 서버엔 안 간 판 ===');
+  const dm = base();
+  /* 꼬리표는 붙었는데 ★cup(서버 꼬리표)이 없다 — 올리다 막힌 꼴 */
+  dm.games = dm.games.map((g) => g.id === 'g_free' ? { ...g, clubIds: ['c_did'], cup: [] } : g);
+  got = null;
+  await act(async () => { root.render(null); });
+  await act(async () => {
+    root.render(React.createElement(G.ClubPut, {
+      data: dm, m: mFree, onClose: () => {}, onPut: (ids) => { got = ids; },
+    }));
+  });
+  await act(async () => { await new Promise((r) => setTimeout(r, 60)); });
+  const tm = T();
+  console.log('  디딤돌 줄 →', (tm.match(/디딤돌[\s\S]{0,34}/) || ['(못 찾음)'])[0]);
+  ok('⛔ 「이미 올라가 있음」이라고 안 한다', !tm.includes('이미 올라가 있음'));
+  ok('내 폰에만 있다고 사실대로 적는다', tm.includes('이 폰에만 있음'));
+  ok('아직 서버에 안 갔다고 알려 준다', tm.includes('아직 서버에 안 갔습니다'));
+  await click(inc('디딤돌'), '디딤돌 줄');
+  await click(find('올리기'), '올리기');
+  console.log('  눌러 본 결과 →', JSON.stringify(got));
+  ok('그 줄은 못 고른다 — 다시 올리는 길은 띠에 있다', Array.isArray(got) && got.length === 0);
+
   /* ════ 6. 동우회가 하나도 없을 때 ════ */
   console.log('=== 6. 동우회가 없을 때 ===');
   await act(async () => { root.render(null); });
