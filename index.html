@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
-<!-- build: 1판-110 복식에서 사람별 표를 뺀다 -->
+<!-- build: 1판-111 로그인이 멀쩡한데 만료됐다고 하던 것 -->
 <title>큐보드 · CUEBOARD</title>
 <style>
   html{height:auto;}
@@ -196,8 +196,8 @@ if (typeof window !== "undefined" && !window.storage) {
       확인할 길이 없었다. 「안 고쳐졌다」와 「아직 옛 판이다」가 안 갈렸다.
    ⇒ 문의하기 맨 아래에 작게 적는다.
    ⚠ 맨 윗줄 <!-- build: … --> 와 ★함께 바꿀 것 */
-const BUILD = "1판-110";
-const BUILD_AT = "2026-12-22";
+const BUILD = "1판-111";
+const BUILD_AT = "2026-12-27";
 
 const HUB = "score:hub:v1"; /* ★ My Score 가 쓰던 자료. 처음 켤 때 당구만 가져온다 */
 
@@ -530,22 +530,60 @@ const sbRefresh = rt => sbFetch("/auth/v1/token?grant_type=refresh_token", {
 /* 쓸 수 있는 토큰을 준다. 만료됐으면 조용히 새로 받는다.
    새로 받으면 onNew(세션) 으로 알려 저장하게 한다.
    여러 곳에서 동시에 불러도 갱신은 한 번만 (REFRESHING) */
-let REFRESHING = null;
+/* 🔴🔴 2026-12-27 — [대표님 「왜 동우회 기록보기 화면에서 ★로그인이 안되있다고
+      나오지.. ★홈에는 로그인이 되어있는데」]
+
+   ⛔ ★refresh 토큰은 ★한 번만 쓴다. Supabase 는 새 토큰을 내주면서 ★쓴 것을
+     그 자리에서 죽인다. 두 번째로 같은 것을 내밀면
+     「Invalid Refresh Token: Already Used」라고 답한다.
+   ⛔ 전에는 REFRESHING 하나로 겹치는 것을 막았는데, ★먼저 끝난 쪽이 그것을
+     비워 버렸다. 그 ★찰나에 들어온 두 번째가 ★이미 죽은 것으로 또 물었다.
+       ① 먼저 → A2 (서버 1번)    ② 나중 → ★null (서버 2번) ⇒ tokBad = true
+     ⇒ 폰이 자다 깨면 여러 곳이 ★한꺼번에 깨어나므로 실제로 걸린다.
+   ⇒ ① 바꿔치는 중이면 ★그 약속을 같이 기다린다 (어느 refresh 로인지까지 본다)
+      ② 바꿔친 ★뒤에 옛 세션으로 들어오면 ★그 결과를 그대로 건넨다 —
+         서버에 ★다시 묻지 않는다.
+   검사 tests/token-test.js 가 이것을 지킨다 (고치기 ★전에 먼저 재현했다). */
+let REFRESHING = null; /* {rt, p} — 지금 바꿔치는 중 */
+let SWAPPED = null; /* {from, sess} — 방금 바꿔친 것 */
+/* 로그아웃하거나 새로 로그인할 때 ★기억을 비운다 — 다른 분 것과 섞이면 안 된다 */
+const sbForget = () => {
+  REFRESHING = null;
+  SWAPPED = null;
+};
 async function sbToken(sess, onNew) {
   if (!sess?.token) return null;
   if (sessAlive(sess)) return sess.token;
   if (!sess.refresh) return null;
-  if (!REFRESHING) {
-    REFRESHING = sbRefresh(sess.refresh).then(sessOf);
+  /* ② 이 refresh 로 방금 바꿔친 적이 있으면 ★그것을 준다 */
+  if (SWAPPED && SWAPPED.from === sess.refresh && sessAlive(SWAPPED.sess)) {
+    if (onNew) onNew(SWAPPED.sess);
+    return SWAPPED.sess.token;
+  }
+  /* ① 같은 refresh 로 바꿔치는 중이면 그 약속을 같이 기다린다 */
+  if (!REFRESHING || REFRESHING.rt !== sess.refresh) {
+    const rt = sess.refresh;
+    const p = sbRefresh(rt).then(sessOf);
+    REFRESHING = {
+      rt,
+      p
+    };
+    /* ⚠ 끝나면 ★내가 건 것일 때만 치운다 — 남이 건 것을 지우면 안 된다 */
+    p.catch(() => null).then(() => {
+      if (REFRESHING && REFRESHING.rt === rt) REFRESHING = null;
+    });
   }
   let n = null;
   try {
-    n = await REFRESHING;
+    n = await REFRESHING.p;
   } catch (e) {
     n = null;
   }
-  REFRESHING = null;
   if (!n?.token) return null;
+  SWAPPED = {
+    from: sess.refresh,
+    sess: n
+  };
   if (onNew) onNew(n);
   return n.token;
 }
@@ -10069,12 +10107,14 @@ function Account({
 
   const signOut = () => {
     if (!confirm("로그아웃할까요? 폰에 있는 기록은 그대로 남습니다")) return;
+    sbForget(); /* ★ 바꿔친 토큰 기억을 지운다 — 다음 분 것과 섞이면 안 된다 */
     save({
       ...data,
       me: null,
       nick: "",
       session: null,
-      profile: null
+      profile: null,
+      tokBad: false /* ★ 빨간 줄도 내린다 — 로그아웃은 만료가 아니다 */
     });
     say("로그아웃했습니다");
     onClose();
@@ -10338,7 +10378,9 @@ function ClubList({
   data,
   save,
   say,
-  onOpen
+  onOpen,
+  onRecheck,
+  chking
 }) {
   const [mk, setMk] = useState(false);
   const [join, setJoin] = useState(false);
@@ -10489,7 +10531,19 @@ function ClubList({
       color: "#6F8598",
       marginTop: 2
     }
-  }, "홈 오른쪽 위에서 다시 로그인하시면 바로 들어옵니다"))), cs.length === 0 && !mk && !join && /*#__PURE__*/React.createElement("div", {
+  }, "홈 오른쪽 위에서 다시 로그인하시면 바로 들어옵니다"), /*#__PURE__*/React.createElement("button", {
+    onClick: onRecheck,
+    style: {
+      marginTop: 10,
+      padding: "7px 13px",
+      borderRadius: 8,
+      fontSize: 12.5,
+      fontWeight: 700,
+      color: ACCENT,
+      border: "1px solid " + ACCENT,
+      opacity: chking ? 0.5 : 1
+    }
+  }, chking ? "확인하는 중…" : "다시 확인"))), cs.length === 0 && !mk && !join && /*#__PURE__*/React.createElement("div", {
     style: {
       padding: "34px 10px",
       textAlign: "center",
@@ -10576,7 +10630,9 @@ function ClubList({
         marginTop: 3,
         lineHeight: 1.5
       }
-    }, "복식은 순위·에버에서 빠집니다 — 안에서 [복식도 넣기]"), c.gone && /*#__PURE__*/React.createElement("div", {
+    /* 🔴 2026-12-27 — 낡은 안내였다. [복식도 넣기] 알약은 ★1판-108 에서 없앴는데
+          카드 글은 ★그대로 남아, 있지도 않은 단추를 찾게 만들었다 [대표님 사진] */
+    }, "복식은 순위·에버에서 빠집니다 — 안에서 [복식] 으로 따로 보십시오"), c.gone && /*#__PURE__*/React.createElement("div", {
       style: {
         fontSize: 11.5,
         color: "#E0A36B",
@@ -16101,6 +16157,42 @@ function Clubs({
   openSheet
 }) {
   const [view, setView] = useState("list"); /* list · rank · member · roster */
+  /* 🔴 2026-12-27 — 빨간 줄에서 ★그 자리에서 다시 확인하신다 [대표님].
+        위의 세 가지를 고쳐도 ★인터넷이 끊겼거나 진짜로 만료된 때가 있다.
+        그때 홈까지 안 가고 ★여기서 확인하실 수 있어야 한다. */
+  const [chk, setChk] = useState(false);
+  const recheck = async () => {
+    if (chk) return;
+    setChk(true);
+    let nd = data;
+    let tok = null;
+    try {
+      tok = await cueTok(data, s2 => {
+        nd = {
+          ...nd,
+          session: s2
+        };
+      });
+    } catch (e) {
+      tok = null;
+    }
+    if (tok) {
+      save({
+        ...nd,
+        tokBad: false
+      });
+      say("서버와 잘 통합니다");
+    } else {
+      save({
+        ...nd,
+        tokBad: true
+      });
+      /* ⚠ 인터넷이 끊긴 것과 만료된 것은 ★다른 일이다. 섞어 말하면
+            멀쩡한 로그인을 다시 하시게 된다. */
+      say(typeof navigator !== "undefined" && navigator.onLine === false ? "인터넷이 끊겼습니다 — 연결되면 다시 눌러 주세요" : "아직 만료돼 있습니다 — 홈 오른쪽 위에서 다시 로그인해 주세요");
+    }
+    setChk(false);
+  };
   const [cid, setCid] = useState("");
   const [mkey, setMkey] = useState("");
   const [back, setBack] = useState("rank"); /* 한 사람 화면에서 ★어디로 돌아갈지 */
@@ -16174,6 +16266,8 @@ function Clubs({
     data: data,
     save: save,
     say: say,
+    onRecheck: recheck /* 빨간 줄의 [다시 확인] (2026-12-27) */,
+    chking: chk,
     onOpen: id => {
       setCid(id);
       setView("rank");
@@ -16441,6 +16535,10 @@ function App() {
               me: uid,
               nick: nm,
               session: ks,
+              /* ★ 2026-12-27 — 새로 로그인하셨으면 ★빨간 줄을 내린다.
+                    전에는 cgSync 한 군데서만 내려서, 다시 로그인해도
+                    동우회 화면에 ★「로그인이 만료됐다」가 그대로 있었다 [대표님] */
+              tokBad: false,
               profile: {
                 id: uid,
                 email: u?.email || "",
@@ -16547,9 +16645,20 @@ function App() {
         busy: false,
         msg: "다시 로그인해 주세요"
       });
+      /* ★ 2026-12-27 — 홈도 ★사실대로 말한다. 전에는 홈은 「로그인됨」인데
+            동우회만 빨간 줄이라, 어느 쪽이 맞는지 알 길이 없으셨다 [대표님] */
+      if (!dataRef.current.tokBad) save({
+        ...dataRef.current,
+        tokBad: true
+      });
       if (!quiet) say("로그인이 만료됐습니다. 다시 로그인해 주세요");
       return;
     }
+    /* ★ 토큰이 살아 있다고 ★확인된 자리다 — 빨간 줄을 내린다 */
+    if (dataRef.current.tokBad) save({
+      ...dataRef.current,
+      tokBad: false
+    });
     let up = 0,
       down = 0,
       err = "";
