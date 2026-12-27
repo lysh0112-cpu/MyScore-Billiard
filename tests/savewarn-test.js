@@ -50,6 +50,9 @@ const stored = () => { try { return JSON.parse(window.localStorage.getItem(KEY) 
 
 (async () => {
   window.localStorage.clear();
+  /* 🔴 2026-12-28 — ★로그인하지 않으면 앱이 안 열린다 [대표님 「반드시
+        로그인한 경우에만 쓰게 강제해야해」]. 검사도 ★계정을 하나 넣고 연다. */
+  window.localStorage.setItem(KEY, JSON.stringify({ me: 'u1', nick: '검사', games: [] }));
   const root = ReactDOM.createRoot(host);
   await act(async () => { root.render(React.createElement(G.App)); });
   await act(async () => { await new Promise((r) => setTimeout(r, 180)); });
@@ -73,7 +76,9 @@ const stored = () => { try { return JSON.parse(window.localStorage.getItem(KEY) 
   await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
 
   console.log('  저장칸 :', stored() ? `games ${(stored().games || []).length}판` : '★비어 있다');
-  ok('⛔ ★막혀 있으니 저장칸은 비어 있다', !stored());
+  /* ⚠ 2026-12-28 — 이제 ★계정을 넣고 열므로 저장칸이 통째로 비진 않는다.
+        본래 보려던 것은 ★「친 판이 안 담겼나」다 — 그것으로 고쳐 본다. */
+  ok('⛔ ★막혀 있으니 친 판이 안 담긴다', !stored() || ((stored().games || []).length === 0));
   const t1 = T();
   console.log('  띠 :', /이 판이 아직 안 남았습니다/.test(t1) ? '★떴다' : '안 떴다');
   ok('🔴🔴 ★띠가 뜬다', t1.includes('이 판이 아직 안 남았습니다'));

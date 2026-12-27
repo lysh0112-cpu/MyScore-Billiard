@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
-<!-- build: 1판-111 로그인이 멀쩡한데 만료됐다고 하던 것 -->
+<!-- build: 1판-112 로그인해야 쓴다 · 안 올라간 판을 띠로 알린다 -->
 <title>큐보드 · CUEBOARD</title>
 <style>
   html{height:auto;}
@@ -196,8 +196,8 @@ if (typeof window !== "undefined" && !window.storage) {
       확인할 길이 없었다. 「안 고쳐졌다」와 「아직 옛 판이다」가 안 갈렸다.
    ⇒ 문의하기 맨 아래에 작게 적는다.
    ⚠ 맨 윗줄 <!-- build: … --> 와 ★함께 바꿀 것 */
-const BUILD = "1판-111";
-const BUILD_AT = "2026-12-27";
+const BUILD = "1판-112";
+const BUILD_AT = "2026-12-28";
 
 const HUB = "score:hub:v1"; /* ★ My Score 가 쓰던 자료. 처음 켤 때 당구만 가져온다 */
 
@@ -9873,7 +9873,12 @@ function Sheet({
   /* 🔴 2026-12-16 — ⛔ 저장이 깨졌는데도 ★「기록에 저장했습니다」가 떴다.
         [골프온 교훈 ⑤ 「화면이 거짓말을 하면 안 된다」]
      ⇒ 저장이 깨진 줄 알면 ★그렇게 적는다. 결과표 글은 그대로 보내실 수 있다. */
-  bad
+  bad,
+  /* 🔴 2026-12-28 — 서버에 올라갔는지 ★이 자리에서 보여 드린다 [대표님]
+        "" 안 봄 · wait 올리는 중 · ok 올라감 · fail 못 올림 */
+  srv,
+  srvBusy,
+  onUp
 }) {
   const saved = !!game.justSaved;
   const [edit, setEdit] = useState(false);
@@ -9963,7 +9968,61 @@ function Sheet({
       marginBottom: 12,
       lineHeight: 1.6
     }
-  }, bad ? "⚠️ 이 기계에 저장하지 못했습니다 — 위 띠에서 [다시 저장하기] 를 눌러 주세요. 아래 글은 그대로 보내실 수 있습니다." : `✓ ${game.gamesSaved > 1 ? `${game.gamesSaved}게임을 ` : ""}기록에 저장했습니다. 아래 글을 그대로 보내시면 됩니다.`), edit ? /*#__PURE__*/React.createElement("textarea", {
+  }, bad ? "⚠️ 이 기계에 저장하지 못했습니다 — 위 띠에서 [다시 저장하기] 를 눌러 주세요. 아래 글은 그대로 보내실 수 있습니다." : `✓ ${game.gamesSaved > 1 ? `${game.gamesSaved}게임을 ` : ""}기록에 저장했습니다. 아래 글을 그대로 보내시면 됩니다.`),
+  /* ★ 서버 칸 — 폰에 담긴 뒤에만 뜻이 있다. 폰에도 못 담았으면 안 띄운다 */
+  saved && !bad && !!srv && /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "flex-start",
+      gap: 9,
+      background: srv === "ok" ? "rgba(107,168,122,.12)" : srv === "fail" ? "rgba(192,86,78,.14)" : "rgba(159,187,208,.08)",
+      border: "1px solid " + (srv === "ok" ? "rgba(107,168,122,.45)" : srv === "fail" ? "#C0564E" : "var(--line)"),
+      borderRadius: 10,
+      padding: "9px 11px",
+      fontSize: 12.5,
+      color: "#F4EEDF",
+      marginBottom: 12,
+      lineHeight: 1.6
+    }
+  }, /*#__PURE__*/React.createElement("span", null, srv === "ok" ? "✓" : srv === "fail" ? "⛔" : "⏳"), /*#__PURE__*/React.createElement("span", {
+    style: {
+      flex: 1,
+      minWidth: 0
+    }
+  }, srv === "ok" ? /*#__PURE__*/React.createElement(React.Fragment, null, "서버에 올렸습니다", /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "#6F8598",
+      fontSize: 11.5
+    }
+  }, " · 동우회 기록에 들어갑니다")) : srv === "fail" ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("b", {
+    style: {
+      color: "#FFBFB8"
+    }
+  }, "서버에 못 올렸습니다"), /*#__PURE__*/React.createElement("span", {
+    style: {
+      display: "block",
+      fontSize: 11.5,
+      color: "#6F8598",
+      marginTop: 2
+    }
+  }, "이 판은 폰에 남아 있습니다. 동우회 기록에는 아직 안 들어갔습니다."), /*#__PURE__*/React.createElement("button", {
+    onClick: onUp,
+    disabled: srvBusy,
+    style: {
+      marginTop: 8,
+      padding: "6px 12px",
+      borderRadius: 8,
+      fontSize: 12,
+      fontWeight: 700,
+      color: ACCENT,
+      border: "1px solid " + ACCENT,
+      opacity: srvBusy ? 0.5 : 1
+    }
+  }, srvBusy ? "올리는 중…" : "다시 올리기")) : /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "#9FBBD0"
+    }
+  }, "서버에 올리는 중…"))), edit ? /*#__PURE__*/React.createElement("textarea", {
     value: shown,
     onChange: e => setOutText(e.target.value),
     rows: 14,
@@ -10283,7 +10342,113 @@ function Account({
       lineHeight: 1.7,
       marginTop: 14
     }
-  }, "로그인하지 않아도 앱은 그대로 쓸 수 있습니다. 다만 기록이 이 폰 안에만 남습니다."))));
+    /* 🔴 2026-12-28 — [대표님 「동우회 회원이라도 ★반드시 로그인한 경우에만
+          쓰게 강제해야해. 그래야 우리 명연재의 ★회원도 숫자가 늘어나게 되지」]
+       ⛔ 전에는 여기에 「로그인하지 않아도 앱은 그대로 쓸 수 있습니다」라고
+          적혀 있었다. 이제 ★아니다. 계정이 없으면 한 판도 못 친다. */
+  }, "기록은 명연재 서버에 보관됩니다. 폰을 잃어버려도 그대로 있습니다."))));
+}
+
+/* ══════ 로그인 문 — 계정이 없으면 여기서 못 넘어간다 ══════
+   🔴 2026-12-28 — [대표님 「반드시 로그인한 경우에만 쓰게 강제해야해」]
+
+   ★ 가름이 중요하다 (대표님과 정한 「가)」) —
+       계정이 ★없다              → ★못 쓴다. 이 문에서 끝이다.
+       계정은 있는데 ★서버에 못 닿는다 → ★칠 수 있다. 폰에 적히고 나중에 올라간다.
+   ⛔ 「지금 인터넷이 돼야 쓴다」로 하면 ★지하 당구장에서 앱이 벽돌이 된다.
+      실제로 2026-12-24~27 에 ★인터넷은 멀쩡한데 토큰이 죽어 사흘을 못 올렸다.
+      그 규칙이었으면 12/26·12/27 ★네 판을 아예 못 적었다.
+   ★ 회원 늘리기에는 차이가 없다 — 어느 쪽이든 ★계정 없이는 한 판도 못 친다. */
+function Gate() {
+  return /*#__PURE__*/React.createElement("div", {
+    className: "sq",
+    style: {
+      "--accent": ACCENT,
+      minHeight: "100vh",
+      display: "flex",
+      flexDirection: "column",
+      justifyContent: "center",
+      padding: "24px 20px"
+    }
+  }, /*#__PURE__*/React.createElement("style", null, CSS), /*#__PURE__*/React.createElement("div", {
+    style: {
+      textAlign: "center",
+      marginBottom: 30
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 27,
+      fontWeight: 800,
+      letterSpacing: 2,
+      color: ACCENT
+    }
+  }, "CUEBOARD"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11.5,
+      letterSpacing: 3,
+      color: "#6F8598",
+      marginTop: 5
+    }
+  }, "SMART BILLIARDS SYSTEM")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 15,
+      color: "var(--ivory)",
+      textAlign: "center",
+      lineHeight: 1.8,
+      marginBottom: 22
+    }
+  }, "로그인하시면 바로 쓰십니다.", /*#__PURE__*/React.createElement("br", null), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 12.5,
+      color: "#9FBBD0"
+    }
+  }, "기록이 서버에 보관돼 폰을 바꾸셔도 그대로 따라옵니다.")), /*#__PURE__*/React.createElement("button", {
+    onClick: sbKakaoGo,
+    style: {
+      width: "100%",
+      padding: 16,
+      fontSize: 15.5,
+      fontWeight: 700,
+      background: "#FEE500",
+      color: "#191600",
+      borderRadius: 11
+    }
+  }, "카카오로 3초 만에 시작"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12.5,
+      color: "var(--ivory)",
+      lineHeight: 1.75,
+      marginTop: 16,
+      textAlign: "center"
+    }
+  }, "처음 오셔도 이 단추 하나면 됩니다.", /*#__PURE__*/React.createElement("br", null), "따로 가입하실 것이 없습니다."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11.5,
+      color: "#6F8598",
+      lineHeight: 1.75,
+      marginTop: 14,
+      textAlign: "center"
+    }
+  }, "명연재 · 골프온과 ", /*#__PURE__*/React.createElement("b", {
+    style: {
+      color: "#9FBBD0",
+      fontWeight: 600
+    }
+  }, "같은 계정"), "입니다.", /*#__PURE__*/React.createElement("br", null), "한 번 로그인하시면 세 곳에서 그대로 쓰십니다."),
+  /* ⚠ 인터넷이 끊겨 ★로그인 자체가 안 될 때를 말해 둔다 — 안 그러면
+        「왜 안 되지」 하고 계신다. 계정이 있는 폰은 이 문을 ★안 거친다. */
+  /*#__PURE__*/
+  React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#55707F",
+      lineHeight: 1.75,
+      marginTop: 26,
+      paddingTop: 14,
+      borderTop: "1px solid var(--line)",
+      textAlign: "center"
+    }
+  }, "로그인이 안 되면 인터넷이 닿는지 봐 주세요.", /*#__PURE__*/React.createElement("br", null), "한 번 로그인해 두시면 그 뒤로는 인터넷이 끊겨도 치실 수 있습니다."));
 }
 
 /* ══════════ 동우회 화면 ══════════
@@ -16389,6 +16554,90 @@ function Ask({
         그래서 ★열흘치 기록을 잃고도 모르고 지나갔다.
       ⇒ ★안 사라지는 띠. 저장이 될 때까지 남는다.
       ⛔ ★닫는 단추를 두지 않는다 — 닫으면 또 모르고 지나간다. */
+/* ══════ 아직 서버에 안 올라간 판 — 안 사라지는 띠 ══════
+   🔴 2026-12-28 — [대표님 「기록 54건 중 ★8건이 아직 안 올라갔습니다」 화면 사진]
+
+   ⛔ 12/24 밤 이후 ★사흘을 못 올리고 있었는데, 대표님이 ★내 정보를 열어
+     보시기 전까지 앱이 ★한 마디도 안 했다. 그래서 「기록 보기엔 있는데
+     동우회엔 안 나온다」가 되었다 — 그 판들이 ★폰에만 있었던 것이다.
+   ★ 1판-105 의 저장 실패 띠와 ★같은 꼴로 만든다. 닫는 단추는 ★없다.
+     다 올라가면 ★저절로 내려간다.
+   ⚠ 사흘 막힌 것과 한 판 밀린 것은 ★다른 일이다 — 날수를 적어 가른다. */
+/* ══════ 하루 한 번 — 로그인이 살아 있는지 확인 ══════
+   🔴 2026-12-28 — [대표님 「큐보드를 ★특정일에 누르면 로그인을 했는지
+        ★반드시 확인하는 절차 만듦」]
+
+   ★ 그날 ★처음 여실 때만 본다. 로그인이 ★멀쩡하면 아무것도 안 뜬다.
+   ⚠ 여기서 막아서도 ★치는 것은 막지 않는다 (대표님과 정한 「가)」) —
+     [오늘은 나중에] 를 고르시면 그날은 다시 안 묻는다. 계정은 이미 있으니
+     ★회원 수에는 아무 상관이 없다. */
+function DayCheck({ n, days, onLogin, onLater }) {
+  return React.createElement("div", {
+    style: { position: "fixed", inset: 0, zIndex: 150, background: "rgba(0,0,0,.72)",
+      display: "flex", alignItems: "center", justifyContent: "center", padding: 18 }
+  }, React.createElement("div", {
+    style: { width: "100%", maxWidth: 440, background: "#0C2E46",
+      border: "1px solid var(--line)", borderRadius: 16, padding: "20px 18px" }
+  },
+    React.createElement("div", { style: { fontSize: 17, fontWeight: 800 } }, "로그인이 풀려 있습니다"),
+    React.createElement("div", { style: { fontSize: 12.5, color: "#9FBBD0", lineHeight: 1.8, marginTop: 9 } },
+      n > 0
+        ? React.createElement(React.Fragment, null,
+            React.createElement("b", { style: { color: "#F0A9A9" } }, n + "판"), "이 이 폰에만 있습니다.",
+            days >= 1 ? React.createElement(React.Fragment, null, React.createElement("br", null),
+              "마지막으로 올린 뒤 ", React.createElement("b", { style: { color: "#F0A9A9" } }, days + "일째"),
+              " 막혀 있습니다.") : null)
+        : "다시 로그인하셔야 기록을 주고받습니다."),
+    n > 0 && React.createElement("div", {
+      style: { marginTop: 14, padding: "11px 12px", background: "rgba(232,184,56,.1)",
+        borderRadius: 9, fontSize: 11.5, color: ACCENT, lineHeight: 1.7 }
+    }, "로그인하시면 ", React.createElement("b", { style: { fontWeight: 800 } }, n + "판이 바로 올라가고"),
+       ", 동우회 성적에도 들어갑니다."),
+    React.createElement("button", {
+      onClick: onLogin,
+      style: { width: "100%", marginTop: 15, padding: 14, fontSize: 15, fontWeight: 800,
+        background: "#FEE500", color: "#191600", borderRadius: 11 }
+    }, "카카오로 다시 로그인"),
+    React.createElement("button", {
+      onClick: onLater,
+      style: { width: "100%", marginTop: 9, padding: 12, fontSize: 13,
+        color: "#9FBBD0", border: "1px solid var(--line)", borderRadius: 10 }
+    }, "오늘은 나중에"),
+    React.createElement("div", {
+      style: { fontSize: 11, color: "#55707F", textAlign: "center", marginTop: 8, lineHeight: 1.7 }
+    }, "나중에 하셔도 치시는 데는 지장이 없습니다.", React.createElement("br", null),
+       "친 판은 폰에 남았다가 로그인하시면 올라갑니다.")));
+}
+function UpWarn({ n, days, busy, onUp }) {
+  const bar = { flex: 1, borderRadius: 9, padding: "9px 0", fontSize: 13, fontWeight: 700 };
+  const bad = days >= 1;
+  return React.createElement("div", {
+    style: { position: "fixed", top: 0, left: "50%", transform: "translateX(-50%)",
+      width: "100%", maxWidth: 520, zIndex: 94, padding: "10px 12px 0" }
+  }, React.createElement("div", {
+    style: { display: "flex", alignItems: "flex-start", gap: 10, padding: "12px 13px",
+      borderRadius: 12, background: bad ? "#3A1C1A" : "#2A2415",
+      border: "1px solid " + (bad ? "#C0564E" : "#8A6F2A"),
+      boxShadow: "0 6px 22px rgba(0,0,0,.45)" }
+  },
+    React.createElement("div", { style: { fontSize: 17, lineHeight: 1.2 } }, bad ? "\u26A0\uFE0F" : "\u2601\uFE0F"),
+    React.createElement("div", { style: { flex: 1, minWidth: 0 } },
+      React.createElement("div", { style: { fontSize: 14, fontWeight: 800, color: bad ? "#FFBFB8" : ACCENT } },
+        React.createElement("span", { className: "num" }, n), "판이 아직 서버에 안 올라갔습니다"),
+      React.createElement("div", { style: { fontSize: 12.5, color: bad ? "#E3B6B1" : "#D8C79A", paddingTop: 3, lineHeight: 1.55 } },
+        bad
+          ? React.createElement(React.Fragment, null,
+              React.createElement("b", { style: { color: "var(--ivory)" } }, days + "일째"),
+              " 막혀 있습니다. 이 판들은 ",
+              React.createElement("b", { style: { color: "var(--ivory)" } }, "동우회 기록에 안 들어갑니다"), ".")
+          : "이 폰에만 있습니다. 동우회 기록에는 아직 안 들어갔습니다."),
+      React.createElement("div", { style: { display: "flex", gap: 7, marginTop: 9 } },
+        React.createElement("button", {
+          onClick: onUp,
+          disabled: busy,
+          style: { ...bar, background: ACCENT, color: "#0A2438", border: "none", opacity: busy ? .5 : 1 }
+        }, busy ? "올리는 중…" : "지금 올리기"))))); 
+}
 function SaveWarn({ onRetry }) {
   const [why, setWhy] = useState(false);
   const bar = { flex: 1, borderRadius: 9, padding: "9px 0", fontSize: 13, fontWeight: 700 };
@@ -16651,9 +16900,11 @@ function App() {
       });
       /* ★ 2026-12-27 — 홈도 ★사실대로 말한다. 전에는 홈은 「로그인됨」인데
             동우회만 빨간 줄이라, 어느 쪽이 맞는지 알 길이 없으셨다 [대표님] */
-      if (!dataRef.current.tokBad) save({
+      /* ★ 올리지 못한 채 돌아선다 — 띠가 서야 한다 (2026-12-28) */
+      save({
         ...dataRef.current,
-        tokBad: true
+        tokBad: true,
+        upBad: dataRef.current.games.some(g => !g.sid)
       });
       if (!quiet) say("로그인이 만료됐습니다. 다시 로그인해 주세요");
       return;
@@ -16705,9 +16956,15 @@ function App() {
         err = syncMsg(e);
       }
     }
+    /* 🔴 2026-12-28 — ★올리다 막혔는지 적어 둔다 [대표님].
+          1판-105 에서 ★폰 저장 실패에는 안 사라지는 띠를 달았는데
+          ★올리기 실패에는 안 달았다. 그래서 12/24~27 ★사흘을 모르고 지나갔다.
+       ⚠ 「판이 남았나」가 아니라 ★「올리다 막혔나」를 본다 — 방금 끝낸 판은
+         1.5초 뒤에 올라가므로, 남은 것만 보면 ★띠가 깜빡인다. */
     await patch(p => ({
       ...p,
-      syncAt: Date.now()
+      syncAt: Date.now(),
+      upBad: !!err || p.games.some(g => !g.sid)
     }));
     syncing.current = false;
     setSync({
@@ -16888,6 +17145,16 @@ function App() {
       color: "var(--chalk)"
     }
   }, "불러오는 중…"));
+  /* 🔴 2026-12-28 — ★계정이 없으면 여기서 끝이다 [대표님].
+        ⚠ 보는 것은 ★data.me 뿐이다 — ★토큰이 살았는지는 안 본다.
+          토큰으로 막으면 지하 당구장에서 앱이 ★벽돌이 된다 (「가)」). */
+  if (!data.me) return /*#__PURE__*/React.createElement(Gate, null);
+  /* 안 올라간 판 수와, 마지막으로 올린 뒤 지난 날수 (2026-12-28) */
+  const upPend = data.games.filter(g => !g.sid).length;
+  const upDays = data.syncAt ? Math.floor((Date.now() - Number(data.syncAt)) / 86400000) : 0;
+  /* ★ 그날 처음 열 때 한 번 — 토큰이 죽어 있으면 막아선다 (2026-12-28).
+        askAt 에 ★오늘 날짜를 적어 두면 그날은 다시 안 묻는다. */
+  const dayAsk = data.tokBad && data.askAt !== today() && !bareNow;
   const ctx = {
     data,
     save,
@@ -16994,6 +17261,22 @@ function App() {
           8판에서 openCard 로 똑같은 자리를 겪었다 */
   React.createElement(Sheet, {
     bad: saveBad,
+    /* 🔴 2026-12-28 — [대표님 「게임이 끝내는 최종 종료버튼을 누르면
+          ★서버에 저장확인하는 팝업을 보여준다」]
+       ⚠ 결과표는 ★기다리지 않고 바로 뜬다 — 당구장 인터넷이 느리면 2~3초
+         멎는다. 서버 칸만 ★나중에 바뀐다 (올리는 중 → ✓ / ⛔). */
+    srv: (() => {
+      const fresh = data.games.find(g => g.id === sheet.id);
+      if (!fresh || !data.me) return "";
+      if (fresh.sid) return "ok";
+      if (sync.busy) return "wait";
+      /* ⚠ 세션이 아예 없으면 ★영영 「올리는 중」으로 남는다 — 그것은 거짓말이다.
+            syncNow 가 그 경우 ★일찍 돌아서서 upBad 를 못 적는다 (2026-12-28) */
+      if (!data.session?.token || data.tokBad) return "fail";
+      return data.upBad ? "fail" : "wait";
+    })(),
+    srvBusy: sync.busy,
+    onUp: () => syncNow(false),
     game: (() => {
       const fresh = data.games.find(g => g.id === sheet.id);
       if (!fresh) return sheet;
@@ -17065,6 +17348,22 @@ function App() {
         say(String(e.message || "").includes("코드") ? "초대 코드가 맞지 않습니다" : e.message || "들어가지 못했습니다");
       }
     })
+  }),
+  /* ⚠ 저장 실패 띠가 떠 있으면 ★이것은 안 띄운다 — 띠 둘이 겹치면 읽히지 않고,
+        폰에도 못 담은 것이 ★더 급한 일이다 (2026-12-28) */
+  dayAsk && /*#__PURE__*/React.createElement(DayCheck, {
+    n: upPend,
+    days: upDays,
+    onLogin: sbKakaoGo,
+    onLater: () => save({
+      ...dataRef.current,
+      askAt: today()
+    })
+  }), !saveBad && !bareNow && data.me && data.upBad && upPend > 0 && /*#__PURE__*/React.createElement(UpWarn, {
+    n: upPend,
+    days: upDays,
+    busy: sync.busy,
+    onUp: () => syncNow(false)
   }), saveBad && !bareNow && /*#__PURE__*/React.createElement(SaveWarn, {
     onRetry: saveRetry
   }), toast && /*#__PURE__*/React.createElement("div", {

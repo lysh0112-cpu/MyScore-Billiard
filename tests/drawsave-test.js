@@ -39,6 +39,9 @@ const setV = async (el, v) => {
 
 (async () => {
   window.localStorage.clear();
+  /* 🔴 2026-12-28 — ★로그인하지 않으면 앱이 안 열린다 [대표님 「반드시
+        로그인한 경우에만 쓰게 강제해야해」]. 검사도 ★계정을 하나 넣고 연다. */
+  window.localStorage.setItem(KEY, JSON.stringify({ me: 'u1', nick: '검사', games: [] }));
   await act(async () => { root.render(React.createElement(G.App)); });
   await act(async () => { await new Promise((r) => setTimeout(r, 160)); });
 
