@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
-<!-- build: 1판-114 「이미 올라가 있음」이 서버를 보고 말한다 -->
+<!-- build: 1판-115 지난 당구장 이름도 고친다 -->
 <title>큐보드 · CUEBOARD</title>
 <style>
   html{height:auto;}
@@ -196,7 +196,7 @@ if (typeof window !== "undefined" && !window.storage) {
       확인할 길이 없었다. 「안 고쳐졌다」와 「아직 옛 판이다」가 안 갈렸다.
    ⇒ 문의하기 맨 아래에 작게 적는다.
    ⚠ 맨 윗줄 <!-- build: … --> 와 ★함께 바꿀 것 */
-const BUILD = "1판-114";
+const BUILD = "1판-115";
 const BUILD_AT = "2026-12-28";
 
 const HUB = "score:hub:v1"; /* ★ My Score 가 쓰던 자료. 처음 켤 때 당구만 가져온다 */
@@ -8722,6 +8722,29 @@ function NameFixSheet({
     return seen;
   }, [data.games, data.clubs]); // eslint-disable-line
   const hintFor = old => pool.filter(n => n !== old && n.length > old.length && n.slice(0, old.length) === old).slice(0, 4);
+
+  /* 🔴 2026-12-28 — [대표님 「기존 쳤던 ★당구장이름도 수정할 수 있도록해줘」]
+        12/27 에 「태백여행」과 「태백여학ㅇ」이 따로 적혔다 — 오타다.
+     ★ 한 경기에 묶인 판 ★전부에 걸린다 (m.ids).
+     ⛔ 「다른 날도 같이」는 ★당구장에 안 건다 — 오타 하나 고치려다
+        멀쩡한 다른 날 기록까지 바뀐다. 그 스위치는 ★이름에만 둔다. */
+  const place0 = useMemo(() => {
+    const g = (data.games || []).find(x => m.ids.indexOf(x.id) >= 0);
+    return String(g && g.place || "").trim();
+  }, [m.key]); // eslint-disable-line
+  const [place, setPlace] = useState(place0);
+  /* 지난 당구장 이름 — ★최근 쓰신 순으로. 지금 적힌 것은 뺀다 */
+  const places = useMemo(() => {
+    const seen = [];
+    bilGames(data.games).slice().sort(recentFirst).forEach(g => {
+      const n = String(g.place || "").trim();
+      if (n && seen.indexOf(n) < 0) seen.push(n);
+    });
+    return seen;
+  }, [data.games]);
+  const pHint = places.filter(n => n !== String(place || "").trim()).slice(0, 6);
+  const pChg = String(place || "").trim() !== place0;
+
   const map = {};
   olds.forEach(n => {
     const v = String(val[n] || "").trim();
@@ -8760,7 +8783,7 @@ function NameFixSheet({
       fontWeight: 700,
       marginBottom: 3
     }
-  }, "이름 고치기 · ", md(m.date)), /*#__PURE__*/React.createElement("div", {
+  }, "고치기 · ", md(m.date)), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 11.5,
       color: "#6F8598",
@@ -8771,7 +8794,7 @@ function NameFixSheet({
     style: {
       color: "var(--ivory)"
     }
-  }, "이름만"), " 바뀝니다."), /*#__PURE__*/React.createElement("div", {
+  }, "당구장과 이름만"), " 바뀝니다."), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 11.5,
       color: "var(--chalk)",
@@ -8786,7 +8809,64 @@ function NameFixSheet({
     style: {
       color: "var(--ivory)"
     }
-  }, "하나도 안 건드립니다")), olds.map(n => /*#__PURE__*/React.createElement("div", {
+  }, "하나도 안 건드립니다")),
+  /* ★ 당구장 칸 (2026-12-28 대표님) — 선수 이름보다 ★위에 둔다.
+        카드에서 먼저 읽히는 것이 날짜·당구장이라 손이 거기로 간다. */
+  /*#__PURE__*/
+  React.createElement("div", {
+    style: {
+      marginBottom: 13
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      letterSpacing: ".1em",
+      color: "var(--chalk)",
+      fontWeight: 600,
+      marginBottom: 5
+    }
+  }, "당구장"), /*#__PURE__*/React.createElement("input", {
+    value: place,
+    onChange: e => setPlace(e.target.value.slice(0, 20)),
+    placeholder: "당구장 이름",
+    style: {
+      fontSize: 14,
+      borderColor: pChg ? ACCENT : undefined
+    }
+  }), pHint.length > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 6,
+      flexWrap: "wrap",
+      marginTop: 7
+    }
+  }, pHint.map(h => /*#__PURE__*/React.createElement("button", {
+    key: h,
+    onClick: () => setPlace(h),
+    style: {
+      fontSize: 11.5,
+      padding: "5px 11px",
+      borderRadius: 999,
+      color: "var(--chalk)",
+      border: "1px solid var(--line)"
+    }
+  }, h))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#6F8598",
+      marginTop: 6
+    }
+  }, "눌러서 넣으시거나 직접 고쳐 쓰십시오.")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      letterSpacing: ".1em",
+      color: "var(--chalk)",
+      fontWeight: 600,
+      marginBottom: 5,
+      paddingTop: 13,
+      borderTop: "1px solid var(--line)"
+    }
+  }, "선수 이름"), olds.map(n => /*#__PURE__*/React.createElement("div", {
     key: n,
     style: {
       marginBottom: 13
@@ -8892,7 +8972,16 @@ function NameFixSheet({
     style: {
       color: "var(--accent)"
     }
-  }, cnt.games), "판") : "고칠 이름을 적으시면 몇 판인지 세어 드립니다"))), /*#__PURE__*/React.createElement("div", {
+  }, cnt.games), "판") : "고칠 이름을 적으시면 몇 판인지 세어 드립니다",
+  /* ⚠ 2026-12-28 — 이 스위치가 ★당구장에도 걸리는 줄 아시면 안 된다.
+        바로 위에 있어서 그렇게 읽힌다. 바꾸실 때만 한 줄 적어 둔다. */
+  pChg && /*#__PURE__*/React.createElement("span", {
+    style: {
+      display: "block",
+      color: ACCENT,
+      marginTop: 3
+    }
+  }, "당구장은 이 경기에만 걸립니다")))), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "grid",
       gridTemplateColumns: "1fr 1fr",
@@ -8900,11 +8989,12 @@ function NameFixSheet({
     }
   }, /*#__PURE__*/React.createElement("button", {
     className: "prim",
-    disabled: !nChg,
+    /* ★ 당구장만 바꾸셔도 눌려야 한다 (2026-12-28) */
+    disabled: !nChg && !pChg,
     style: {
-      opacity: nChg ? 1 : .45
+      opacity: nChg || pChg ? 1 : .45
     },
-    onClick: () => onSave(map, wide ? null : m.ids)
+    onClick: () => onSave(map, wide ? null : m.ids, pChg ? String(place || "").trim() : null)
   }, "고치기"), /*#__PURE__*/React.createElement("button", {
     className: "ghost",
     onClick: onClose
@@ -9421,7 +9511,7 @@ function MatchCard({
       borderRadius: 999,
       padding: "4px 10px"
     }
-  }, "이름 고치기"), onDel && /*#__PURE__*/React.createElement("button", {
+  }, "고치기"), onDel && /*#__PURE__*/React.createElement("button", {
     onClick: onDel,
     style: {
       fontSize: 11.5,
@@ -9761,14 +9851,31 @@ function Log({
     m: fix,
     data: data,
     onClose: () => setFix(null),
-    onSave: (map, ids) => {
-      const c = countRename(data.games, map);
+    /* 🔴 2026-12-28 — 당구장 이름도 함께 고친다 [대표님].
+          ⚠ 당구장은 ★이 경기에 묶인 판에만 건다 (fix.ids) — 이름 쪽 「다른
+            날도 같이」 스위치가 당구장까지 끌고 가면 안 된다. */
+    onSave: (map, ids, place) => {
+      const nChg = Object.keys(map || {}).length;
+      const c = nChg ? countRename(data.games, map) : {
+        games: 0,
+        days: 0
+      };
+      let gs = nChg ? renameGames(data.games, map, ids) : data.games;
+      if (place !== null && place !== undefined) {
+        const set = new Set(fix.ids);
+        gs = gs.map(g => set.has(g.id) ? {
+          ...g,
+          place
+        } : g);
+      }
       save({
         ...data,
-        games: renameGames(data.games, map, ids)
+        games: gs
       });
       setFix(null);
-      say(ids ? "이름을 고쳤습니다" : `${c.games}판의 이름을 고쳤습니다`);
+      /* ⚠ 말이 꼬이지 않게 ★갈래마다 한 문장씩 (「지움 고쳤습니다」가 나왔다) */
+      const pOn = place !== null && place !== undefined;
+      say(pOn && !nChg ? place ? `당구장을 「${place}」로 고쳤습니다` : "당구장 이름을 지웠습니다" : !pOn && nChg ? ids ? "이름을 고쳤습니다" : `${c.games}판의 이름을 고쳤습니다` : "당구장과 이름을 고쳤습니다");
     }
   }));
 }
