@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
-<!-- build: 1판-112 로그인해야 쓴다 · 안 올라간 판을 띠로 알린다 -->
+<!-- build: 1판-113 돌아가기 줄을 화면에 붙인다 -->
 <title>큐보드 · CUEBOARD</title>
 <style>
   html{height:auto;}
@@ -196,7 +196,7 @@ if (typeof window !== "undefined" && !window.storage) {
       확인할 길이 없었다. 「안 고쳐졌다」와 「아직 옛 판이다」가 안 갈렸다.
    ⇒ 문의하기 맨 아래에 작게 적는다.
    ⚠ 맨 윗줄 <!-- build: … --> 와 ★함께 바꿀 것 */
-const BUILD = "1판-112";
+const BUILD = "1판-113";
 const BUILD_AT = "2026-12-28";
 
 const HUB = "score:hub:v1"; /* ★ My Score 가 쓰던 자료. 처음 켤 때 당구만 가져온다 */
@@ -10499,6 +10499,49 @@ const Pair = ({
    ⛔ 13px 글자에 테두리도 없어 ★눌러지는 것인 줄 몰랐다.
       손가락 닿는 넓이도 좁았다 (재어 보니 높이 34).
    ⇒ 테두리를 두른 알약으로. 글자 14 · 아래위 여백을 키워 ★높이 40 으로. */
+/* ══════ 돌아가기 줄 — 화면 맨 위에 ★붙는다 ══════
+   🔴 2026-12-28 — [대표님 「동우회 각 기록 화면 등을 열었다 ★돌아가기 버튼이
+        없어서 불편해 확인해줘」]
+
+   ⛔ 단추는 ★있었다. 맨 위 ★13px 에. 그런데 성적표 길이가 ★1,304px 이다
+      (회원 7명 기준 · 대표님 디딤돌은 더 길다). 조금만 내리면 ★화면 밖으로
+      나간다 — 재어 보니 맨 아래에서 「화면 밖」이었다.
+      ⇒ 「나가려면 ★맨 위까지 올라가야 하는」 구조였다.
+   ⇒ 줄째로 ★붙여 둔다. 어디까지 내려도 늘 보인다.
+   ★ 지금 어느 동우회를 보고 있는지 ★옆에 적는다 — 깊이 들어가면 잊으신다.
+   ⚠ 바탕을 깔아야 한다 — 안 깔면 밑에 깔린 글자가 ★비쳐 보인다.
+   ⚠ 양옆으로 ★흘려 보낸다 (margin 음수) — 부모의 14px 여백 안에 갇히면
+     줄이 ★가운데만 덮어 어설프다. */
+const StickyBack = ({
+  onClick,
+  children,
+  title
+}) => /*#__PURE__*/React.createElement("div", {
+  style: {
+    position: "sticky",
+    top: 0,
+    zIndex: 60,
+    margin: "0 -14px 2px",
+    padding: "0 14px",
+    background: "var(--bg)",
+    borderBottom: "1px solid var(--line)",
+    display: "flex",
+    alignItems: "center",
+    gap: 9
+  }
+}, /*#__PURE__*/React.createElement(Back, {
+  onClick
+}, children), title ? /*#__PURE__*/React.createElement("span", {
+  style: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 12.5,
+    color: "#9FBBD0",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap"
+  }
+}, title) : null);
 const Back = ({
   onClick,
   children
@@ -11932,8 +11975,9 @@ function ClubRank({
     style: {
       padding: "0 14px 14px"
     }
-  }, /*#__PURE__*/React.createElement(Back, {
-    onClick: onBack
+  }, /*#__PURE__*/React.createElement(StickyBack, {
+    onClick: onBack,
+    title: club.name
   }, "동우회"), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
@@ -12836,8 +12880,9 @@ function ClubMember({
     style: {
       padding: "0 14px 14px"
     }
-  }, /*#__PURE__*/React.createElement(Back, {
-    onClick: onBack
+  }, /*#__PURE__*/React.createElement(StickyBack, {
+    onClick: onBack,
+    title: title
   }, club.name), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 19,
@@ -15165,7 +15210,21 @@ function ClubGameSheet({
       fontSize: 14
     },
     onClick: () => setAsk(null)
-  }, "현상태 유지"))) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  }, "현상태 유지"))) : /*#__PURE__*/React.createElement(React.Fragment, null,
+  /* ★ 2026-12-28 — 머리줄도 ★붙여 둔다. 판을 한참 내리다 보면
+        ★어느 동우회를 보고 있는지 잊으신다 [대표님] */
+  /*#__PURE__*/
+  React.createElement("div", {
+    style: {
+      position: "sticky",
+      top: -16,
+      zIndex: 2,
+      margin: "-16px -14px 13px",
+      padding: "14px 14px 10px",
+      background: "#0C2E46",
+      borderBottom: "1px solid var(--line)"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 15,
       fontWeight: 700,
@@ -15175,8 +15234,7 @@ function ClubGameSheet({
     style: {
       fontSize: 11.5,
       color: "#6F8598",
-      lineHeight: 1.7,
-      marginBottom: 13
+      lineHeight: 1.7
     }
   }, "삭제한 경기는 ", /*#__PURE__*/React.createElement("b", {
     style: {
@@ -15186,7 +15244,7 @@ function ClubGameSheet({
     style: {
       color: "var(--ivory)"
     }
-  }, "「기록 보기」에는 보존"), "됩니다."), rows.length === 0 && /*#__PURE__*/React.createElement("div", {
+  }, "「기록 보기」에는 보존"), "됩니다.")), rows.length === 0 && /*#__PURE__*/React.createElement("div", {
     style: {
       padding: "26px 0",
       textAlign: "center",
@@ -15296,10 +15354,24 @@ function ClubGameSheet({
     style: {
       color: "var(--ivory)"
     }
-  }, "모든 회원 화면"), "에서 제외됩니다"), /*#__PURE__*/React.createElement("button", {
+  }, "모든 회원 화면"), "에서 제외됩니다"),
+  /* 🔴 2026-12-28 — [닫기] 가 ★목록 맨 끝에 있었다 [대표님 「돌아가기 버튼이
+        없어서 불편해」]. 판이 열 개 넘으면 ★한참 내려야 나왔다.
+     ⇒ 창 바닥에 ★붙여 둔다. 바탕을 깔아야 글자가 안 비친다. */
+  /*#__PURE__*/
+  React.createElement("div", {
+    style: {
+      position: "sticky",
+      bottom: -20,
+      margin: "10px -14px -20px",
+      padding: "10px 14px 20px",
+      background: "#0C2E46",
+      borderTop: "1px solid var(--line)"
+    }
+  }, /*#__PURE__*/React.createElement("button", {
     className: "ghost",
     onClick: onClose
-  }, "닫기"))));
+  }, "닫기")))));
 }
 
 /* 🔴 2026-11-14 — 합치기 창 [대표님 「오연희와 연희가 따로 있는 거야」].
@@ -15778,8 +15850,9 @@ function ClubRoster({
     style: {
       padding: "0 14px 14px"
     }
-  }, /*#__PURE__*/React.createElement(Back, {
-    onClick: onBack
+  }, /*#__PURE__*/React.createElement(StickyBack, {
+    onClick: onBack,
+    title: "명단"
   }, club.name), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
